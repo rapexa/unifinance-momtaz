@@ -8,6 +8,7 @@ import (
 
 	"github.com/soheilsshh/unifinance-momtaz/models"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // UserRepository defines data-access behavior for users.
@@ -125,7 +126,9 @@ func (r *GormUserRepository) SetPasswordAndInvalidate(ctx context.Context, userI
 }
 
 func (r *GormUserRepository) Update(ctx context.Context, user *models.User) error {
-	return r.db.WithContext(ctx).Save(user).Error
+	// Associations loaded with the row are not saved back: GORM would copy their old IDs over
+	// the new foreign keys (see student_repository Update).
+	return r.db.WithContext(ctx).Omit(clause.Associations).Save(user).Error
 }
 
 // List returns a paginated list of users with optional search, role and status filters.

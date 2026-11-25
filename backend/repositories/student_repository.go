@@ -8,6 +8,7 @@ import (
 	"github.com/soheilsshh/unifinance-momtaz/access"
 	"github.com/soheilsshh/unifinance-momtaz/models"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // StudentListFilter holds the optional filters for the students list.
@@ -291,8 +292,12 @@ func (r *GormStudentRepository) Create(ctx context.Context, student *models.Stud
 	return r.db.WithContext(ctx).Create(student).Error
 }
 
+// Update stores the student's own columns only. The advisor, plan and contract loaded with the
+// student (FindByID preloads them) must not be saved back: GORM would copy their old IDs over the
+// new advisor_id / current_plan_id / school_contract_id, so a cleared advisor or a move from school
+// to private would silently revert. Role payouts and enrollments are saved by their own calls.
 func (r *GormStudentRepository) Update(ctx context.Context, student *models.Student) error {
-	return r.db.WithContext(ctx).Save(student).Error
+	return r.db.WithContext(ctx).Omit(clause.Associations).Save(student).Error
 }
 
 func (r *GormStudentRepository) Delete(ctx context.Context, id uint) error {

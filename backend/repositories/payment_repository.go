@@ -8,6 +8,7 @@ import (
 	"github.com/soheilsshh/unifinance-momtaz/models"
 	"github.com/soheilsshh/unifinance-momtaz/pkg/jalali"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // PaymentSummary holds aggregated amounts for the payments page.
@@ -243,7 +244,9 @@ func (r *GormPaymentRepository) Create(ctx context.Context, p *models.Payment) e
 }
 
 func (r *GormPaymentRepository) Update(ctx context.Context, p *models.Payment) error {
-	return r.db.WithContext(ctx).Save(p).Error
+	// Associations loaded with the row are not saved back: GORM would copy their old IDs over
+	// the new foreign keys (see student_repository Update).
+	return r.db.WithContext(ctx).Omit(clause.Associations).Save(p).Error
 }
 
 func (r *GormPaymentRepository) SoftDelete(ctx context.Context, id uint) error {

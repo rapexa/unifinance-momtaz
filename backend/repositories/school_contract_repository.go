@@ -6,6 +6,7 @@ import (
 
 	"github.com/soheilsshh/unifinance-momtaz/models"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type SchoolContractListFilter struct {
@@ -93,7 +94,9 @@ func (r *GormSchoolContractRepository) Create(ctx context.Context, c *models.Sch
 }
 
 func (r *GormSchoolContractRepository) Update(ctx context.Context, c *models.SchoolContract) error {
-	return r.db.WithContext(ctx).Save(c).Error
+	// Associations loaded with the row are not saved back: GORM would copy their old IDs over
+	// the new foreign keys (see student_repository Update).
+	return r.db.WithContext(ctx).Omit(clause.Associations).Save(c).Error
 }
 
 func (r *GormSchoolContractRepository) SoftDelete(ctx context.Context, id uint) error {

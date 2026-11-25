@@ -7,6 +7,7 @@ import (
 	"github.com/soheilsshh/unifinance-momtaz/models"
 	"github.com/soheilsshh/unifinance-momtaz/pkg/jalali"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // PlanRepository encapsulates DB access for plans.
@@ -123,7 +124,7 @@ func (r *GormPlanRepository) Create(ctx context.Context, plan *models.Plan, feat
 
 func (r *GormPlanRepository) Update(ctx context.Context, plan *models.Plan, features []string) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Save(plan).Error; err != nil {
+		if err := tx.Omit(clause.Associations).Save(plan).Error; err != nil {
 			return err
 		}
 		// Replace features set
