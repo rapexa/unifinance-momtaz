@@ -111,7 +111,7 @@ function mzcrm_settings_page() {
 				<?php $f('app_url', 'آدرس اپ مشاوره', 'طرح‌ها، متخصص‌ها و ویدئوها از اینجا خوانده می‌شوند'); ?>
 				<?php $f('server_ip', 'IP سرور سیستم مالی و اپ', 'برای دور زدن کندی DNS هاست؛ اگر سرور عوض شد اینجا را هم عوض کنید یا خالی بگذارید'); ?>
 				<tr><th scope="row"><label for="mz-key">کلید اتصال</label></th><td>
-					<input class="regular-text" id="mz-key" type="password" autocomplete="new-password" name="<?php echo esc_attr($name); ?>[crm_key]" value="" placeholder="<?php echo $o['crm_key'] ? 'ذخیره شده — برای تغییر، کلید تازه را بنویسید' : 'کلید را اینجا بچسبانید'; ?>">
+					<input class="regular-text" id="mz-key" type="password" autocomplete="new-password" name="<?php echo esc_attr($name); ?>[crm_key]" value="" placeholder="<?php echo defined('MZCRM_KEY') ? 'از فایل سرور خوانده می‌شود (mz-crm-key.php)' : ($o['crm_key'] ? 'ذخیره شده — برای تغییر، کلید تازه را بنویسید' : 'کلید را اینجا بچسبانید'); ?>" <?php disabled(defined('MZCRM_KEY')); ?>>
 				</td></tr>
 				<tr><th scope="row">خریدهای ووکامرس</th><td><label><input type="checkbox" name="<?php echo esc_attr($name); ?>[woo_on]" value="1" <?php checked($o['woo_on'], 1); ?>> سفارش پرداخت‌شده به «خرید موفق» در CRM برود</label></td></tr>
 			</table>

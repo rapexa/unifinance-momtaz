@@ -2,7 +2,7 @@
 /**
  * Plugin Name: ممتازی‌شو CRM
  * Description: فرم «دریافت مشاوره»، پاپ‌آپ شماره‌گیری و ارسال خریدهای ووکامرس به قیف فروش سیستم مالی ممتازی‌شو.
- * Version: 1.1.2
+ * Version: 1.1.3
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Momtazisho
@@ -13,7 +13,7 @@ if (!defined('ABSPATH')) {
 	exit;
 }
 
-define('MZCRM_VERSION', '1.1.2');
+define('MZCRM_VERSION', '1.1.3');
 define('MZCRM_FILE', __FILE__);
 define('MZCRM_DIR', plugin_dir_path(__FILE__));
 define('MZCRM_URL', plugin_dir_url(__FILE__));
@@ -45,6 +45,11 @@ function mzcrm_deactivate() {
 /** Settings merged with defaults, so new options work on old installs. */
 function mzcrm_opt($key = null) {
 	$o = wp_parse_args((array) get_option(MZCRM_OPT, array()), mzcrm_defaults());
+	// The CRM key can live in a server file (wp-content/mu-plugins/mz-crm-key.php defines MZCRM_KEY)
+	// so it never has to be typed into a form.
+	if (defined('MZCRM_KEY') && MZCRM_KEY) {
+		$o['crm_key'] = MZCRM_KEY;
+	}
 	return $key === null ? $o : (isset($o[$key]) ? $o[$key] : null);
 }
 
