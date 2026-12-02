@@ -109,3 +109,32 @@ function mzcrm_retry_pending() {
 		mzcrm_send_row((int) $id);
 	}
 }
+
+/**
+ * The host's DNS resolver sometimes times out. Our CRM and app run on one known server, so their
+ * hostnames are pinned to its IP (setting «IP سرور»); TLS still checks the real hostname.
+ */
+add_action('http_api_curl', function ($handle, $args, $url) {
+	$ip = trim((string) mzcrm_opt('server_ip'));
+	if (!$ip || !filter_var($ip, FILTER_VALIDATE_IP) || !defined('CURLOPT_RESOLVE')) {
+		return;
+	}
+	$host = wp_parse_url($url, PHP_URL_HOST);
+	$ours = array_filter(array(wp_parse_url(mzcrm_opt('crm_url'), PHP_URL_HOST), wp_parse_url(mzcrm_opt('app_url') ?: 'https://moshavere.momtazisho.ir', PHP_URL_HOST)));
+	if ($host && in_array($host, $ours, true)) {
+		$port = wp_parse_url($url, PHP_URL_PORT) ?: (strpos($url, 'https') === 0 ? 443 : 80);
+		curl_setopt($handle, CURLOPT_RESOLVE, array($host . ':' . $port . ':' . $ip));
+	}
+}, 10, 3);
+
+add_filter('cron_schedules', function ($s) {
+	$s['mzcrm_15min'] = array('interval' => 15 * MINUTE_IN_SECONDS, 'display' => 'هر ۱۵ دقیقه');
+	return $s;
+});
+add_action('init', function () {
+	$next = wp_get_scheduled_event('mzcrm_retry');
+	if (!$next || $next->schedule !== 'mzcrm_15min') {
+		wp_clear_scheduled_hook('mzcrm_retry');
+		wp_schedule_event(time() + 120, 'mzcrm_15min', 'mzcrm_retry');
+	}
+});

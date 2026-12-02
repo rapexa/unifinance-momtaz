@@ -26,6 +26,9 @@ function mzcrm_sanitize($in) {
 	$out = mzcrm_defaults();
 	$in = (array) $in;
 	$out['crm_url'] = esc_url_raw(trim(isset($in['crm_url']) ? $in['crm_url'] : ''));
+	$out['app_url'] = esc_url_raw(trim(isset($in['app_url']) && $in['app_url'] ? $in['app_url'] : 'https://moshavere.momtazisho.ir'));
+	$ip = isset($in['server_ip']) ? trim(sanitize_text_field($in['server_ip'])) : '';
+	$out['server_ip'] = filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '';
 	// The key field is left empty on the form; an empty value keeps the saved key.
 	$key = isset($in['crm_key']) ? trim(sanitize_text_field($in['crm_key'])) : '';
 	$out['crm_key'] = $key !== '' ? $key : $old['crm_key'];
@@ -67,6 +70,11 @@ function mzcrm_settings_page() {
 			$code = is_wp_error($res) ? 0 : (int) wp_remote_retrieve_response_code($res);
 			// An empty phone is rejected with 400 only after the key was accepted.
 			$notice = $code === 400 ? 'اتصال برقرار است ✅' : ($code === 401 ? 'کلید اتصال اشتباه است ❌' : 'اتصال برقرار نشد ❌ ' . (is_wp_error($res) ? $res->get_error_message() : 'HTTP ' . $code));
+			$app = wp_remote_get(rtrim($o['app_url'] ?: 'https://moshavere.momtazisho.ir', '/') . '/api/v1/packages', array('timeout' => 10));
+			$acode = is_wp_error($app) ? 0 : (int) wp_remote_retrieve_response_code($app);
+			$notice .= ' — اپ مشاوره: ' . ($acode === 200 ? 'وصل است ✅' : 'وصل نشد ❌ ' . (is_wp_error($app) ? $app->get_error_message() : 'HTTP ' . $acode));
+			global $wpdb;
+			$wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_mzcrm_app_%' OR option_name LIKE '_transient_timeout_mzcrm_app_%'");
 		}
 	}
 	$o = mzcrm_opt();
@@ -100,6 +108,8 @@ function mzcrm_settings_page() {
 			<h2>اتصال به سیستم مالی</h2>
 			<table class="form-table" role="presentation">
 				<?php $f('crm_url', 'آدرس CRM', 'از سیستم مالی ← قیف فروش ← تنظیمات ← اتصال سایت وردپرس'); ?>
+				<?php $f('app_url', 'آدرس اپ مشاوره', 'طرح‌ها، متخصص‌ها و ویدئوها از اینجا خوانده می‌شوند'); ?>
+				<?php $f('server_ip', 'IP سرور سیستم مالی و اپ', 'برای دور زدن کندی DNS هاست؛ اگر سرور عوض شد اینجا را هم عوض کنید یا خالی بگذارید'); ?>
 				<tr><th scope="row"><label for="mz-key">کلید اتصال</label></th><td>
 					<input class="regular-text" id="mz-key" type="password" autocomplete="new-password" name="<?php echo esc_attr($name); ?>[crm_key]" value="" placeholder="<?php echo $o['crm_key'] ? 'ذخیره شده — برای تغییر، کلید تازه را بنویسید' : 'کلید را اینجا بچسبانید'; ?>">
 				</td></tr>

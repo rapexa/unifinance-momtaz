@@ -32,7 +32,7 @@ $labels = array('instagram' => 'اینستاگرام', 'telegram' => 'تلگرا
 	<?php
 	while (have_posts()) :
 		the_post();
-		echo do_shortcode('[momtazisho_lead_form form="' . esc_attr(get_the_title()) . '"]');
+		echo do_shortcode('[momtazisho_lead_form form="' . esc_attr(get_the_title()) . '" fields="grade,field,province,audience"]');
 		$content = trim(get_the_content());
 		if ($content !== '' && strpos($content, '[momtazisho_lead_form') === false) :
 			?>

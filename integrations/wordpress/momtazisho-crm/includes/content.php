@@ -1,0 +1,219 @@
+<?php
+/**
+ * Content the team edits in wp-admin without a developer:
+ * - «رتبه‌های برتر» (mz_rank): one page per top student — video, interview, study method per subject, advice.
+ * - «صدای دانش‌آموزان» (mz_voice): satisfaction voice notes, grouped by the student's original problem.
+ * - «وبینارها» (mz_webinar): date, time, teacher, capacity, join link, recording; sign-up goes to the CRM.
+ * - taxonomy «مشکل دانش‌آموز» (mz_problem) shared by voices and articles, so an article about falling
+ *   scores can show the voice of a student who had the same problem.
+ * Kept in the plugin so the data survives any theme change.
+ */
+
+if (!defined('ABSPATH')) {
+	exit;
+}
+
+add_action('init', function () {
+	$common = array('public' => true, 'show_in_rest' => true, 'menu_position' => 21, 'has_archive' => true);
+	register_post_type('mz_rank', $common + array(
+		'labels'    => mzcrm_labels('رتبه برتر', 'رتبه‌های برتر'),
+		'menu_icon' => 'dashicons-awards',
+		'supports'  => array('title', 'editor', 'thumbnail', 'excerpt'),
+		'rewrite'   => array('slug' => 'top', 'with_front' => false),
+	));
+	register_post_type('mz_voice', $common + array(
+		'labels'    => mzcrm_labels('ویس رضایت', 'صدای دانش‌آموزان'),
+		'menu_icon' => 'dashicons-microphone',
+		'supports'  => array('title', 'excerpt', 'thumbnail', 'page-attributes'),
+		'rewrite'   => array('slug' => 'voices', 'with_front' => false),
+	));
+	register_post_type('mz_webinar', $common + array(
+		'labels'    => mzcrm_labels('وبینار', 'وبینارها'),
+		'menu_icon' => 'dashicons-video-alt2',
+		'supports'  => array('title', 'editor', 'thumbnail', 'excerpt'),
+		'rewrite'   => array('slug' => 'webinar', 'with_front' => false),
+	));
+	register_taxonomy('mz_problem', array('post', 'mz_voice', 'mz_rank'), array(
+		'labels'            => array('name' => 'مشکل دانش‌آموز', 'singular_name' => 'مشکل', 'add_new_item' => 'افزودن مشکل'),
+		'hierarchical'      => true,
+		'show_in_rest'      => true,
+		'show_admin_column' => true,
+		'rewrite'           => array('slug' => 'problem'),
+	));
+	register_taxonomy('mz_audience', array('post', 'mz_webinar'), array(
+		'labels'            => array('name' => 'مخاطب', 'singular_name' => 'مخاطب'),
+		'hierarchical'      => true,
+		'show_in_rest'      => true,
+		'show_admin_column' => true,
+		'rewrite'           => array('slug' => 'for'),
+	));
+	// Standard image sizes from Momtaz's brief; WordPress crops uploads to these automatically.
+	add_image_size('mz-hero-desktop', 1440, 480, true);
+	add_image_size('mz-square', 1080, 1080, true);
+	add_image_size('mz-article', 1200, 675, true);
+	add_image_size('mz-course', 1280, 720, true);
+	add_image_size('mz-webinar', 1080, 1350, true);
+	add_image_size('mz-share', 1200, 630, true);
+});
+
+// Seed problem/audience terms and refresh permalinks once per content version (also after a zip update,
+// which does not run the activation hook).
+add_action('init', function () {
+	if (get_option('mzcrm_content_ver') === '2') {
+		return;
+	}
+	foreach (array('بی‌انگیزگی', 'وابستگی به گوشی', 'افت تراز', 'بی‌نظمی', 'اضطراب آزمون', 'شروع دیرهنگام', 'تمرکز', 'برنامه‌ریزی') as $t) {
+		if (!term_exists($t, 'mz_problem')) {
+			wp_insert_term($t, 'mz_problem');
+		}
+	}
+	foreach (array('دانش‌آموز', 'والدین') as $t) {
+		if (!term_exists($t, 'mz_audience')) {
+			wp_insert_term($t, 'mz_audience');
+		}
+	}
+	flush_rewrite_rules(false);
+	update_option('mzcrm_content_ver', '2');
+}, 99);
+
+function mzcrm_labels($one, $many) {
+	return array(
+		'name' => $many, 'singular_name' => $one, 'add_new' => 'افزودن', 'add_new_item' => 'افزودن ' . $one,
+		'edit_item' => 'ویرایش ' . $one, 'all_items' => 'همه ' . $many, 'search_items' => 'جستجو', 'menu_name' => $many,
+		'not_found' => 'موردی نیست', 'featured_image' => 'تصویر', 'set_featured_image' => 'انتخاب تصویر',
+	);
+}
+
+/** Field definitions per post type: key => [label, type, help]. */
+function mzcrm_fields_for($type) {
+	$f = array(
+		'mz_rank'    => array(
+			'rank'     => array('رتبه', 'text', 'مثلاً ۱۲ کشوری'),
+			'year'     => array('سال کنکور', 'text', 'مثلاً ۱۴۰۴'),
+			'field'    => array('رشته', 'text', 'تجربی / ریاضی / انسانی'),
+			'uni'      => array('قبولی', 'text', 'مثلاً پزشکی تهران'),
+			'video'    => array('فیلم مصاحبه', 'media', 'فایل mp4 یا لینک آپارات'),
+			'hours'    => array('میانگین ساعت مطالعه روزانه', 'text', ''),
+			'methods'  => array('روش مطالعه دروس', 'textarea', 'هر درس در یک خط: «زیست: …»'),
+			'mistake'  => array('بزرگ‌ترین اشتباه دوران کنکور', 'textarea', ''),
+			'advice'   => array('توصیه به داوطلب‌ها', 'textarea', ''),
+			'pdf'      => array('PDF خلاصه تجربیات / برنامه هفتگی', 'media', 'با ثبت شماره دانلود می‌شود (لیدگیری)'),
+			'featured' => array('نمایش در صفحه اول', 'check', ''),
+		),
+		'mz_voice'   => array(
+			'audio'    => array('فایل ویس', 'media', 'mp3 یا m4a'),
+			'grade'    => array('پایه و رشته', 'text', 'مثلاً دوازدهم تجربی'),
+			'year'     => array('سال', 'text', ''),
+			'before'   => array('قبل از مشاوره', 'text', 'مثلاً «روزی ۲ ساعت مطالعه و بی‌نظمی»'),
+			'after'    => array('بعد از مشاوره', 'text', 'مثلاً «۸ ساعت مطالعه منظم»'),
+			'consent'  => array('رضایت صاحب ویس برای انتشار گرفته شده', 'check', 'بدون این تیک، ویس نمایش داده نمی‌شود'),
+			'featured' => array('نمایش در صفحه اول', 'check', ''),
+		),
+		'mz_webinar' => array(
+			'date'      => array('تاریخ و ساعت', 'datetime', 'به وقت تهران'),
+			'teacher'   => array('مدرس', 'text', ''),
+			'price'     => array('قیمت (تومان)', 'text', 'خالی یا ۰ = رایگان'),
+			'capacity'  => array('ظرفیت', 'text', 'خالی = نامحدود'),
+			'join'      => array('لینک ورود', 'text', 'فقط در پیامک/صفحه تشکر به ثبت‌نام‌کننده نشان داده می‌شود'),
+			'recording' => array('فیلم ضبط‌شده', 'media', 'بعد از برگزاری'),
+		),
+	);
+	return isset($f[$type]) ? $f[$type] : array();
+}
+
+function mzcrm_meta($id, $key) {
+	return get_post_meta($id, '_mz_' . $key, true);
+}
+
+add_action('add_meta_boxes', function () {
+	foreach (array('mz_rank', 'mz_voice', 'mz_webinar') as $type) {
+		add_meta_box('mzcrm_fields', 'اطلاعات', 'mzcrm_meta_box', $type, 'normal', 'high');
+	}
+});
+
+function mzcrm_meta_box($post) {
+	wp_nonce_field('mzcrm_meta', 'mzcrm_meta_nonce');
+	wp_enqueue_media();
+	echo '<table class="form-table" role="presentation">';
+	foreach (mzcrm_fields_for($post->post_type) as $k => $d) {
+		list($label, $type, $help) = $d;
+		$v = mzcrm_meta($post->ID, $k);
+		$id = 'mz_' . $k;
+		echo '<tr><th><label for="' . esc_attr($id) . '">' . esc_html($label) . '</label></th><td>';
+		if ($type === 'textarea') {
+			echo '<textarea class="large-text" rows="4" id="' . esc_attr($id) . '" name="' . esc_attr($id) . '">' . esc_textarea($v) . '</textarea>';
+		} elseif ($type === 'check') {
+			echo '<label><input type="checkbox" id="' . esc_attr($id) . '" name="' . esc_attr($id) . '" value="1" ' . checked($v, '1', false) . '> بله</label>';
+		} elseif ($type === 'datetime') {
+			echo '<input type="datetime-local" id="' . esc_attr($id) . '" name="' . esc_attr($id) . '" value="' . esc_attr($v) . '">';
+		} elseif ($type === 'media') {
+			echo '<input class="regular-text" dir="ltr" id="' . esc_attr($id) . '" name="' . esc_attr($id) . '" value="' . esc_attr($v) . '"> <button type="button" class="button mzcrm-pick" data-target="' . esc_attr($id) . '">انتخاب از رسانه‌ها</button>';
+		} else {
+			echo '<input class="regular-text" id="' . esc_attr($id) . '" name="' . esc_attr($id) . '" value="' . esc_attr($v) . '">';
+		}
+		if ($help) {
+			echo '<p class="description">' . esc_html($help) . '</p>';
+		}
+		echo '</td></tr>';
+	}
+	echo '</table>';
+	if ($post->post_type === 'mz_rank' || $post->post_type === 'mz_webinar') {
+		$size = $post->post_type === 'mz_rank' ? '۱۰۸۰×۱۰۸۰ (مربع)' : '۱۰۸۰×۱۳۵۰ (پوستر عمودی)';
+		echo '<p class="description">اندازه پیشنهادی تصویر شاخص: ' . esc_html($size) . '. وردپرس خودش برش می‌زند.</p>';
+	}
+	?>
+	<script>
+	document.querySelectorAll('.mzcrm-pick').forEach(function (b) {
+		b.addEventListener('click', function () {
+			var f = wp.media({ title: 'انتخاب فایل', multiple: false });
+			f.on('select', function () { document.getElementById(b.dataset.target).value = f.state().get('selection').first().toJSON().url; });
+			f.open();
+		});
+	});
+	</script>
+	<?php
+}
+
+add_action('save_post', function ($id, $post) {
+	if (!isset($_POST['mzcrm_meta_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['mzcrm_meta_nonce'])), 'mzcrm_meta')) {
+		return;
+	}
+	if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE || !current_user_can('edit_post', $id)) {
+		return;
+	}
+	foreach (mzcrm_fields_for($post->post_type) as $k => $d) {
+		$name = 'mz_' . $k;
+		$raw = isset($_POST[$name]) ? wp_unslash($_POST[$name]) : '';
+		if ($d[1] === 'check') {
+			$val = $raw ? '1' : '';
+		} elseif ($d[1] === 'textarea') {
+			$val = sanitize_textarea_field($raw);
+		} elseif ($d[1] === 'media') {
+			$val = esc_url_raw($raw);
+		} else {
+			$val = sanitize_text_field($raw);
+		}
+		update_post_meta($id, '_mz_' . $k, $val);
+	}
+}, 10, 2);
+
+/** Voices are only ever shown with the owner's consent. */
+function mzcrm_voices($args = array()) {
+	return get_posts(wp_parse_args($args, array(
+		'post_type'      => 'mz_voice',
+		'posts_per_page' => 8,
+		'orderby'        => array('menu_order' => 'ASC', 'date' => 'DESC'),
+		'meta_query'     => array(array('key' => '_mz_consent', 'value' => '1')),
+	)));
+}
+
+function mzcrm_upcoming_webinars($n = 3) {
+	return get_posts(array(
+		'post_type'      => 'mz_webinar',
+		'posts_per_page' => $n,
+		'meta_key'       => '_mz_date',
+		'orderby'        => 'meta_value',
+		'order'          => 'ASC',
+		'meta_query'     => array(array('key' => '_mz_date', 'value' => wp_date('Y-m-d\TH:i'), 'compare' => '>=')),
+	));
+}

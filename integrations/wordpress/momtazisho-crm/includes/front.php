@@ -73,8 +73,21 @@ function mzcrm_rest_lead(WP_REST_Request $req) {
 		'message'     => isset($p['message']) ? mb_substr(sanitize_textarea_field((string) $p['message']), 0, 1000) : '',
 		'visitor_ip'  => $ip,
 	);
+	$msg = mzcrm_opt('thanks');
+	$webinar = isset($p['webinar']) ? (int) $p['webinar'] : 0;
+	if ($webinar && get_post_type($webinar) === 'mz_webinar') {
+		$payload['form'] = 'وبینار: ' . mb_substr(get_the_title($webinar), 0, 70);
+		$payload['message'] = 'ثبت‌نام وبینار ' . get_the_title($webinar);
+		$msg = 'ثبت‌نامت انجام شد ✅ زمان برگزاری: ' . mzcrm_meta($webinar, 'date');
+		$join = mzcrm_meta($webinar, 'join');
+		if ($join) {
+			$msg .= ' — لینک ورود: ' . esc_url($join);
+		}
+		$n = (int) get_post_meta($webinar, '_mz_registered', true);
+		update_post_meta($webinar, '_mz_registered', $n + 1);
+	}
 	mzcrm_record($payload, true); // kept locally even if the CRM is down; retried hourly
-	return new WP_REST_Response(array('ok' => true, 'message' => mzcrm_opt('thanks')), 200);
+	return new WP_REST_Response(array('ok' => true, 'message' => $msg), 200);
 }
 
 // ---------------------------------------------------------------- assets
@@ -125,6 +138,7 @@ function mzcrm_form_html(array $a) {
 		'button'  => mzcrm_opt('form_button'),
 		'fields'  => 'grade,field,province',
 		'compact' => false,
+		'webinar' => 0,
 	));
 	$fields = array_filter(array_map('trim', explode(',', $a['fields'])));
 	$pid = 'mzcrm-phone-' . wp_rand(1000, 9999);
@@ -149,6 +163,9 @@ function mzcrm_form_html(array $a) {
 	if (in_array('consent', $fields, true)) {
 		$h .= '<label class="mzcrm-check"><input type="checkbox" name="consent" value="1" checked> مایلم مطالب آموزشی و اطلاع‌رسانی‌های ممتازی‌شو را دریافت کنم.</label>';
 	}
+	if (!empty($a['webinar'])) {
+		$h .= '<input type="hidden" name="webinar" value="' . (int) $a['webinar'] . '">';
+	}
 	$h .= '<input type="text" name="website" class="mzcrm-hp" tabindex="-1" autocomplete="off" aria-hidden="true">';
 	$h .= '<button type="submit" class="mzcrm-btn">' . esc_html($a['button']) . '</button>';
 	$h .= '<p class="mzcrm-msg" role="status" aria-live="polite"></p>';
@@ -162,6 +179,7 @@ add_shortcode('momtazisho_lead_form', function ($atts) {
 		'button' => mzcrm_opt('form_button'),
 		'form'   => 'صفحه دریافت مشاوره',
 		'fields' => 'grade,field,province',
+		'webinar' => 0,
 	), $atts, 'momtazisho_lead_form');
 	$h = '<div class="mzcrm-card">';
 	if ($atts['title']) {
@@ -170,7 +188,7 @@ add_shortcode('momtazisho_lead_form', function ($atts) {
 	if ($atts['text']) {
 		$h .= '<p class="mzcrm-text">' . esc_html($atts['text']) . '</p>';
 	}
-	$h .= mzcrm_form_html(array('form' => $atts['form'], 'button' => $atts['button'], 'fields' => $atts['fields']));
+	$h .= mzcrm_form_html(array('form' => $atts['form'], 'button' => $atts['button'], 'fields' => $atts['fields'], 'webinar' => (int) $atts['webinar']));
 	return $h . '</div>';
 });
 
