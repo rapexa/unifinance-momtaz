@@ -99,6 +99,7 @@ func main() {
 	expenseHandler := handlers.NewExpenseHandler(expenseService)
 	licenseHandler := handlers.NewLicenseHandler(licenseService)
 	leadHandler := handlers.NewLeadHandler(services.NewLeadService(db, melipayamakService, cfg.SaaS.NotifyPhone), cfg)
+	crmHandler := handlers.NewCrmHandler(services.NewCrmService(db, melipayamakService))
 	paymentGatewayHandler := handlers.NewPaymentGatewayHandler(paymentService, zarinpalService, db, cfg.FrontendURL)
 
 	// Gin engine (custom recovery logs panics in Persian-friendly JSON)
@@ -149,6 +150,8 @@ func main() {
 	// Public sales page: site info and demo requests (the latter only in vendor mode).
 	api.GET("/public/site", leadHandler.SiteInfo)
 	api.POST("/public/leads", leadHandler.Submit)
+	// Website (WordPress) → sales CRM, authenticated with the site key in X-CRM-Key.
+	api.POST("/public/crm/leads", crmHandler.Intake)
 
 	// Public auth routes
 	authGroup := api.Group("/auth")
@@ -300,6 +303,28 @@ func main() {
 		expenses.POST("", expenseHandler.CreateExpense)
 		expenses.PUT("/:id", expenseHandler.UpdateExpense)
 		expenses.DELETE("/:id", expenseHandler.DeleteExpense)
+	}
+
+	// Sales CRM (قیف فروش): agents see their own and unassigned contacts, managers see all.
+	crm := protected.Group("/crm")
+	crm.Use(middleware.PermissionMiddleware(permService, models.PermCRM))
+	{
+		crm.GET("/meta", crmHandler.Meta)
+		crm.GET("/contacts", crmHandler.List)
+		crm.POST("/contacts", crmHandler.Create)
+		crm.GET("/contacts/:id", crmHandler.Get)
+		crm.PATCH("/contacts/:id", crmHandler.Update)
+		crm.DELETE("/contacts/:id", crmHandler.Delete)
+		crm.POST("/contacts/:id/notes", crmHandler.AddNote)
+		crm.GET("/reports", crmHandler.Report)
+		crm.POST("/stages", crmHandler.CreateStage)
+		crm.PUT("/stages/order", crmHandler.ReorderStages)
+		crm.PUT("/stages/:id", crmHandler.UpdateStage)
+		crm.DELETE("/stages/:id", crmHandler.DeleteStage)
+		crm.POST("/lost-reasons", crmHandler.SaveLostReason)
+		crm.PUT("/lost-reasons/:id", crmHandler.SaveLostReason)
+		crm.PUT("/settings", crmHandler.SaveSettings)
+		crm.POST("/settings/key", crmHandler.RotateKey)
 	}
 
 	// Dashboard: only for users with DASHBOARD permission (admin by default)

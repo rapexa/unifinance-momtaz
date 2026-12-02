@@ -1,0 +1,91 @@
+package models
+
+import "time"
+
+// Sales CRM: everyone who left a phone number on the website (consultation form, popup, free
+// tests, webinars, shop purchases) or was added by a sales agent, moved through a funnel of
+// stages that the manager defines.
+
+// CrmStageKind says what reaching a stage means: still in progress, bought, or did not buy.
+type CrmStageKind string
+
+const (
+	CrmStageOpen CrmStageKind = "OPEN"
+	CrmStageWon  CrmStageKind = "WON"
+	CrmStageLost CrmStageKind = "LOST"
+)
+
+// CrmStage is one column of the sales funnel.
+type CrmStage struct {
+	ID        uint         `gorm:"primaryKey" json:"id"`
+	Name      string       `gorm:"size:80;not null" json:"name"`
+	Position  int          `gorm:"not null;default:0;index" json:"position"`
+	Kind      CrmStageKind `gorm:"size:10;not null;default:OPEN" json:"kind"`
+	Color     string       `gorm:"size:20" json:"color"`
+	CreatedAt time.Time    `json:"-"`
+	UpdatedAt time.Time    `json:"-"`
+}
+
+// CrmLostReason is a reason a contact did not buy ("price", "parents disagreed", ...).
+type CrmLostReason struct {
+	ID       uint   `gorm:"primaryKey" json:"id"`
+	Name     string `gorm:"size:120;not null" json:"name"`
+	Position int    `gorm:"not null;default:0" json:"position"`
+	Active   bool   `gorm:"not null;default:true" json:"active"`
+}
+
+// CrmContact is one person (student or parent), identified by their mobile number so that
+// repeated requests land in the same file instead of creating duplicates.
+type CrmContact struct {
+	ID          uint   `gorm:"primaryKey"`
+	Name        string `gorm:"size:150"`
+	Phone       string `gorm:"size:20;not null;uniqueIndex"`
+	ParentPhone string `gorm:"size:20"`
+	// Audience: STUDENT | PARENT | "" (unknown)
+	Audience string `gorm:"size:10"`
+	Grade    string `gorm:"size:30"`
+	Field    string `gorm:"size:30"`
+	Province string `gorm:"size:40"`
+	City     string `gorm:"size:60"`
+	School   string `gorm:"size:120"`
+
+	// Where they came from: source (instagram, telegram, google, ...), campaign and the form.
+	Source     string `gorm:"size:40;index"`
+	Campaign   string `gorm:"size:120"`
+	Form       string `gorm:"size:80"`
+	LandingURL string `gorm:"size:255"`
+	Referrer   string `gorm:"size:255"`
+
+	StageID        uint       `gorm:"not null;index"`
+	ReachedPos     int        `gorm:"not null;default:0"` // furthest non-lost stage position, for the funnel
+	StageChangedAt time.Time  `gorm:"index"`
+	LostReasonID   *uint      `gorm:"index"`
+	AssigneeID     *uint      `gorm:"index"`
+	InterestedPlan string     `gorm:"size:150"`
+	DealToman      int64      `gorm:"not null;default:0"`
+	NextFollowUpAt *time.Time `gorm:"index"`
+	Consent        bool       `gorm:"not null;default:false"` // agreed to receive marketing messages
+	Note           string     `gorm:"type:text"`
+
+	Requests      int       `gorm:"not null;default:1"`
+	LastRequestAt time.Time `gorm:"index"`
+	CreatedAt     time.Time `gorm:"index"`
+	UpdatedAt     time.Time
+}
+
+// CrmActivity is one line of a contact's history: a form submission, a call, a note, a stage move.
+type CrmActivity struct {
+	ID        uint      `gorm:"primaryKey"`
+	ContactID uint      `gorm:"not null;index"`
+	UserID    *uint     `gorm:"index"`
+	Kind      string    `gorm:"size:20;not null"` // SUBMIT | NOTE | CALL | STAGE | ASSIGN | PURCHASE | EDIT
+	Text      string    `gorm:"type:text"`
+	CreatedAt time.Time `gorm:"index"`
+}
+
+const (
+	AppSettingCrmAPIKey     = "crm_api_key"
+	AppSettingCrmAutoAssign = "crm_auto_assign" // comma-separated user ids, assigned in turn
+	AppSettingCrmAssignNext = "crm_assign_next"
+	AppSettingCrmSmsBodyID  = "crm_sms_body_id" // optional Melipayamak pattern sent to a new contact
+)

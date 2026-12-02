@@ -13,7 +13,7 @@ import {
   ChevronRight,
   Menu,
   Building2,
-  LogOut, Inbox } from "lucide-react";
+  LogOut, Inbox, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -54,6 +54,7 @@ const navItems: NavItem[] = [
   { title: "کاربران و نقش‌ها", href: "/users", icon: Users, permission: PERMISSIONS.USERS },
   { title: "دانش‌آموزان", href: "/students", icon: GraduationCap, permission: PERMISSIONS.STUDENTS },
   { title: "پلن‌ها و خدمات", href: "/plans", icon: FileText, permission: PERMISSIONS.PLANS },
+  { title: "قیف فروش", href: "/crm", icon: Target, permission: PERMISSIONS.CRM },
   { title: "پرداخت‌ها", href: "/payments", icon: CreditCard, permission: PERMISSIONS.PAYMENTS },
   { title: "حقوق و دستمزد", href: "/payroll", icon: Wallet, permission: PERMISSIONS.PAYROLL },
   { title: "یادآوری‌ها", href: "/reminders", icon: Bell, permission: PERMISSIONS.REMINDERS },

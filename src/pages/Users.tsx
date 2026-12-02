@@ -86,6 +86,7 @@ const PERMISSION_LABELS: Record<string, string> = {
   REMINDERS: "یادآوری‌ها",
   REPORTS: "گزارش‌ها",
   SETTINGS: "مدیریت سال مالی",
+  CRM: "قیف فروش (CRM)",
 };
 
 interface UserRow {

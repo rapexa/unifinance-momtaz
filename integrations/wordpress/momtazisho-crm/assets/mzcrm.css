@@ -1,0 +1,65 @@
+/* Momtazisho CRM forms. Inherits the theme font; brand colour comes from --mzcrm-c. */
+.mzcrm-card, .mzcrm-pop-card { --mzcrm-ink: #17202a; --mzcrm-muted: #5d6b78; --mzcrm-line: #dfe5ea; direction: rtl; text-align: right; color: var(--mzcrm-ink); font-family: inherit; box-sizing: border-box; }
+.mzcrm-card *, .mzcrm-pop-card * { box-sizing: border-box; font-family: inherit; }
+.mzcrm-card { max-width: 460px; margin: 0 auto; background: #fff; border: 1px solid var(--mzcrm-line); border-radius: 20px; padding: 24px 20px; box-shadow: 0 12px 32px rgba(15, 40, 60, .08); }
+.mzcrm-title { margin: 0 0 6px; font-size: 1.35rem; line-height: 1.6; font-weight: 800; color: var(--mzcrm-ink); }
+.mzcrm-text { margin: 0 0 16px; font-size: .98rem; line-height: 1.9; color: var(--mzcrm-muted); }
+.mzcrm-form { display: grid; gap: 12px; }
+.mzcrm-field { display: grid; gap: 6px; margin: 0; }
+.mzcrm-field > span { font-size: .9rem; font-weight: 700; }
+.mzcrm-field em { font-style: normal; font-weight: 400; color: var(--mzcrm-muted); font-size: .82rem; }
+.mzcrm-field b { color: #c0392b; }
+.mzcrm-form input[type=tel], .mzcrm-form input[type=text], .mzcrm-form select {
+  width: 100%; min-height: 50px; padding: 10px 14px; border: 1.5px solid var(--mzcrm-line); border-radius: 14px; background: #fff;
+  font-size: 16px; color: var(--mzcrm-ink); outline: none; transition: border-color .15s, box-shadow .15s; margin: 0; }
+.mzcrm-form input[type=tel] { letter-spacing: .08em; text-align: left; font-size: 18px; }
+.mzcrm-form input:focus, .mzcrm-form select:focus { border-color: var(--mzcrm-c); box-shadow: 0 0 0 4px color-mix(in srgb, var(--mzcrm-c) 18%, transparent); }
+.mzcrm-form [aria-invalid=true] { border-color: #c0392b; }
+.mzcrm-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mzcrm-seg label { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; border: 1.5px solid var(--mzcrm-line); border-radius: 14px; cursor: pointer; font-size: .92rem; }
+.mzcrm-seg label:has(input:checked) { border-color: var(--mzcrm-c); background: color-mix(in srgb, var(--mzcrm-c) 8%, #fff); font-weight: 700; }
+.mzcrm-check { display: flex; gap: 8px; align-items: flex-start; font-size: .85rem; line-height: 1.8; color: var(--mzcrm-muted); }
+.mzcrm-check input { margin-top: 6px; accent-color: var(--mzcrm-c); }
+.mzcrm-btn { min-height: 52px; width: 100%; border: 0; border-radius: 14px; background: var(--mzcrm-c); color: #fff; font-size: 1.05rem; font-weight: 800; cursor: pointer; transition: transform .1s, filter .15s; margin: 4px 0 0; }
+.mzcrm-btn:hover { filter: brightness(1.07); }
+.mzcrm-btn:active { transform: scale(.98); }
+.mzcrm-btn:disabled { opacity: .6; cursor: wait; }
+.mzcrm-btn:focus-visible, .mzcrm-later:focus-visible, .mzcrm-x:focus-visible { outline: 3px solid color-mix(in srgb, var(--mzcrm-c) 45%, transparent); outline-offset: 2px; }
+.mzcrm-msg { margin: 0; min-height: 1.4em; font-size: .92rem; line-height: 1.8; color: var(--mzcrm-muted); }
+.mzcrm-msg.is-ok { color: #11743b; font-weight: 700; }
+.mzcrm-msg.is-err { color: #b42318; font-weight: 700; }
+.mzcrm-form.is-done .mzcrm-field, .mzcrm-form.is-done .mzcrm-seg, .mzcrm-form.is-done .mzcrm-check, .mzcrm-form.is-done .mzcrm-btn { display: none; }
+.mzcrm-form.is-done .mzcrm-msg { padding: 14px; border-radius: 14px; background: #ecfdf3; text-align: center; }
+.mzcrm-hp { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; opacity: 0; }
+
+/* popup */
+html.mzcrm-lock { overflow: hidden; }
+.mzcrm-pop { position: fixed; inset: 0; z-index: 999999; display: flex; align-items: flex-end; justify-content: center; background: rgba(10, 20, 30, .55); padding: 0; }
+.mzcrm-pop[hidden] { display: none; }
+.mzcrm-pop-card { position: relative; width: 100%; max-width: 440px; background: #fff; border-radius: 22px 22px 0 0; padding: 26px 20px calc(18px + env(safe-area-inset-bottom)); animation: mzcrm-up .22s ease-out; max-height: 92vh; overflow: auto; }
+@media (min-width: 640px) { .mzcrm-pop { align-items: center; padding: 16px; } .mzcrm-pop-card { border-radius: 22px; animation-name: mzcrm-in; } }
+.mzcrm-pop-img { display: block; width: 100%; height: auto; border-radius: 14px; margin-bottom: 14px; }
+.mzcrm-x { position: absolute; top: 10px; left: 10px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #f1f4f6; font-size: 24px; line-height: 1; cursor: pointer; color: var(--mzcrm-muted); }
+.mzcrm-later { display: block; width: 100%; min-height: 44px; margin-top: 6px; border: 0; background: none; color: var(--mzcrm-muted); font-size: .9rem; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+@keyframes mzcrm-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes mzcrm-in { from { transform: scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .mzcrm-pop-card { animation: none; } .mzcrm-btn { transition: none; } }
+
+/* landing template */
+body.mzcrm-landing-body { margin: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--mzcrm-c) 10%, #fff) 0%, #f6f8fa 55%); min-height: 100vh; min-height: 100dvh; }
+.mzcrm-landing { max-width: 480px; margin: 0 auto; padding: 22px 16px 40px; direction: rtl; text-align: right; font-family: inherit; }
+.mzcrm-brand { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 18px; font-weight: 800; font-size: 1.1rem; color: #17202a; }
+.mzcrm-brand img { max-height: 56px; width: auto; height: auto; }
+.mzcrm-brand .custom-logo-link + span { display: none; }
+.mzcrm-trust { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 8px; }
+.mzcrm-trust li { position: relative; padding-right: 26px; font-size: .9rem; line-height: 1.8; color: #5d6b78; }
+.mzcrm-trust li::before { content: "✓"; position: absolute; right: 4px; color: var(--mzcrm-c); font-weight: 800; }
+.mzcrm-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 22px; }
+.mzcrm-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; background: #fff; border: 1px solid #dfe5ea; color: #17202a; text-decoration: none; font-size: .9rem; font-weight: 700; }
+.mzcrm-home { display: block; margin-top: 16px; text-align: center; color: #5d6b78; font-size: .88rem; }
+.mzcrm-more { margin-top: 20px; line-height: 2; }
+
+/* The theme styles every button; keep ours on brand. */
+.mzcrm-form button.mzcrm-btn { background: var(--mzcrm-c) !important; color: #fff !important; border: 0 !important; border-radius: 14px !important; box-shadow: none !important; font-family: inherit !important; }
+.mzcrm-pop-card button.mzcrm-later { background: none !important; color: var(--mzcrm-muted) !important; border: 0 !important; box-shadow: none !important; }
+.mzcrm-pop-card button.mzcrm-x { background: #f1f4f6 !important; color: var(--mzcrm-muted) !important; border: 0 !important; padding: 0 !important; }

@@ -162,3 +162,4 @@ backend/scripts/test_staff_settlement.go
 # License signing key (never commit)
 license-private.key
 *.key
+integrations/wordpress/*.zip

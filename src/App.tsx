@@ -20,6 +20,7 @@ import PaymentResult from "./pages/PaymentResult";
 import Home from "./pages/Home";
 import Landing from "./pages/Landing";
 import Leads from "./pages/Leads";
+import Crm from "./pages/Crm";
 
 const queryClient = new QueryClient();
 
@@ -44,6 +45,7 @@ const App = () => (
           <Route path="/reports" element={<Reports />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/leads" element={<Leads />} />
+          <Route path="/crm" element={<Crm />} />
           {/* Public payment pages – no auth required */}
           <Route path="/pay/:id" element={<PayPage />} />
           <Route path="/paymentResult/:id" element={<PaymentResult />} />

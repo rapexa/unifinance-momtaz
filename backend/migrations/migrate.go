@@ -107,12 +107,17 @@ func autoMigrate(db *gorm.DB) {
 		&models.MessageTemplate{},
 		&models.AppSetting{},
 		&models.Lead{},
+		&models.CrmStage{},
+		&models.CrmLostReason{},
+		&models.CrmContact{},
+		&models.CrmActivity{},
 	); err != nil {
 		log.Fatalf("migrations: auto-migrate failed: %v", err)
 	}
 	log.Println("migrations: AutoMigrate finished successfully")
 	relaxPaymentStudentIDNotNull(db)
 	backfillStudentRegistrationChannel(db)
+	seedCrm(db)
 }
 
 // backfillStudentRegistrationChannel sets PRIVATE for legacy rows with empty channel.
@@ -464,4 +469,32 @@ func seedOrganizationAndAdmin(db *gorm.DB) {
 	} else {
 		log.Printf("migrations: seeded admin user %s from bootstrap settings", email)
 	}
+}
+
+// seedCrm creates the default sales funnel and lost reasons once; the manager edits them later.
+func seedCrm(db *gorm.DB) {
+	runOnce(db, "2026_12_seed_crm", func(tx *gorm.DB) error {
+		stages := []models.CrmStage{
+			{Name: "ورود اولیه", Kind: models.CrmStageOpen, Color: "sky"},
+			{Name: "پیگیری اولیه", Kind: models.CrmStageOpen, Color: "amber"},
+			{Name: "پیگیری ثانویه", Kind: models.CrmStageOpen, Color: "orange"},
+			{Name: "مذاکره و معرفی طرح", Kind: models.CrmStageOpen, Color: "violet"},
+			{Name: "در انتظار پرداخت", Kind: models.CrmStageOpen, Color: "fuchsia"},
+			{Name: "خرید موفق", Kind: models.CrmStageWon, Color: "emerald"},
+			{Name: "عدم خرید", Kind: models.CrmStageLost, Color: "slate"},
+		}
+		for i := range stages {
+			stages[i].Position = i + 1
+		}
+		if err := tx.Create(&stages).Error; err != nil {
+			return err
+		}
+		names := []string{"قیمت بالا", "عدم موافقت والدین", "خرید از مجموعه دیگر", "عدم پاسخگویی",
+			"نداشتن اعتماد کافی", "نامناسب بودن خدمات", "موکول کردن خرید به آینده"}
+		reasons := make([]models.CrmLostReason, len(names))
+		for i, n := range names {
+			reasons[i] = models.CrmLostReason{Name: n, Position: i + 1, Active: true}
+		}
+		return tx.Create(&reasons).Error
+	})
 }

@@ -1,0 +1,62 @@
+<?php
+/**
+ * Bare consultation page for bio and story links: no theme header, menu or footer, one form.
+ * The page's own content (if any) is shown under the form.
+ */
+
+if (!defined('ABSPATH')) {
+	exit;
+}
+$o = mzcrm_opt();
+$links = array_filter((array) $o['links']);
+$labels = array('instagram' => 'اینستاگرام', 'telegram' => 'تلگرام', 'app' => 'اپ ممتازی‌شو', 'rismaan' => 'ریسمان');
+?><!DOCTYPE html>
+<html <?php language_attributes(); ?> dir="rtl">
+<head>
+	<meta charset="<?php bloginfo('charset'); ?>">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<?php wp_head(); ?>
+</head>
+<body <?php body_class('mzcrm-landing-body'); ?>>
+<?php wp_body_open(); ?>
+<main class="mzcrm-landing">
+	<header class="mzcrm-brand">
+		<?php if (has_custom_logo()) : ?>
+			<?php the_custom_logo(); ?>
+		<?php elseif (get_site_icon_url()) : ?>
+			<img src="<?php echo esc_url(get_site_icon_url(128)); ?>" alt="<?php bloginfo('name'); ?>" width="64" height="64">
+		<?php endif; ?>
+		<span><?php bloginfo('name'); ?></span>
+	</header>
+
+	<?php
+	while (have_posts()) :
+		the_post();
+		echo do_shortcode('[momtazisho_lead_form form="' . esc_attr(get_the_title()) . '"]');
+		$content = trim(get_the_content());
+		if ($content !== '' && strpos($content, '[momtazisho_lead_form') === false) :
+			?>
+			<section class="mzcrm-more"><?php the_content(); ?></section>
+			<?php
+		endif;
+	endwhile;
+	?>
+
+	<ul class="mzcrm-trust">
+		<li>بدون نیاز به ثبت‌نام و ساخت حساب</li>
+		<li>تماس از طرف کارشناس مشاوره ممتازی‌شو</li>
+		<li>شماره‌ات فقط برای همین تماس استفاده می‌شود</li>
+	</ul>
+
+	<?php if ($links) : ?>
+		<nav class="mzcrm-links" aria-label="ممتازی‌شو در شبکه‌ها">
+			<?php foreach ($links as $k => $url) : ?>
+				<a href="<?php echo esc_url($url); ?>" target="_blank" rel="noopener"><?php echo esc_html(isset($labels[$k]) ? $labels[$k] : $k); ?></a>
+			<?php endforeach; ?>
+		</nav>
+	<?php endif; ?>
+	<a class="mzcrm-home" href="<?php echo esc_url(home_url('/')); ?>">ورود به سایت ممتازی‌شو</a>
+</main>
+<?php wp_footer(); ?>
+</body>
+</html>

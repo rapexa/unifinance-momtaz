@@ -75,6 +75,7 @@ export const PERMISSIONS = {
   REMINDERS: "REMINDERS",
   REPORTS: "REPORTS",
   SETTINGS: "SETTINGS",
+  CRM: "CRM",
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

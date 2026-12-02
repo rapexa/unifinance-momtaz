@@ -15,12 +15,13 @@ const (
 	PermReminders Permission = "REMINDERS"
 	PermReports   Permission = "REPORTS"
 	PermSettings  Permission = "SETTINGS"
+	PermCRM       Permission = "CRM"
 )
 
 // AllPermissions lists every permission for UI and validation.
 var AllPermissions = []Permission{
 	PermDashboard, PermStudents, PermUsers, PermPlans, PermPayments,
-	PermPayroll, PermReminders, PermReports, PermSettings,
+	PermPayroll, PermReminders, PermReports, PermSettings, PermCRM,
 }
 
 // UserPermission links a user to a permission (for RBAC).
