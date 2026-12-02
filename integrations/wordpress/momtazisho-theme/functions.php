@@ -8,7 +8,7 @@ if (!defined('ABSPATH')) {
 	exit;
 }
 
-define('MZT_VER', '1.1.0');
+define('MZT_VER', '1.2.2');
 
 add_action('after_setup_theme', function () {
 	add_theme_support('title-tag');
@@ -28,6 +28,7 @@ add_action('after_setup_theme', function () {
 add_action('wp_enqueue_scripts', function () {
 	wp_enqueue_style('mzt', get_stylesheet_uri(), array(), MZT_VER);
 	wp_enqueue_script('mzt', get_template_directory_uri() . '/assets/theme.js', array(), MZT_VER, true);
+	wp_enqueue_script('mzt-fx', get_template_directory_uri() . '/assets/fx.js', array(), MZT_VER, true);
 });
 
 add_action('wp_head', function () {
@@ -175,7 +176,7 @@ function mzt_head($kicker, $title, $text = '', $more = '', $more_label = 'مشا
 	if ($kicker) {
 		echo '<span class="kicker">' . esc_html($kicker) . '</span>';
 	}
-	echo '<h2>' . esc_html($title) . '</h2>';
+	echo '<h2 class="split">' . esc_html($title) . '</h2>';
 	if ($text) {
 		echo '<p>' . esc_html($text) . '</p>';
 	}
@@ -229,3 +230,6 @@ add_filter('template_include', function ($template) {
 	}
 	return $template;
 }, 999);
+
+// WP Rocket: our motion scripts must run on load, not on the first click.
+add_filter('rocket_delay_js_exclusions', function ($l) { $l[] = 'momtazisho-theme/assets/'; return $l; });

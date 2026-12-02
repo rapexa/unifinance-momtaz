@@ -8,6 +8,7 @@
 <body <?php body_class(); ?>>
 <?php wp_body_open(); ?>
 <a class="skip-link screen-reader-text" href="#main">رفتن به محتوا</a>
+<div class="scroll-progress" aria-hidden="true"></div>
 
 <header class="site-header" data-header>
 	<div class="wrap">
