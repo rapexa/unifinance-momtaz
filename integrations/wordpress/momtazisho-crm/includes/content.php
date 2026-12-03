@@ -121,6 +121,12 @@ function mzcrm_fields_for($type) {
 	return isset($f[$type]) ? $f[$type] : array();
 }
 
+/** A webinar's start as a Unix time; the stored «2026-12-05T18:00» is Tehran (site) time, not UTC. */
+function mzcrm_webinar_ts($id) {
+	$d = date_create_immutable_from_format('Y-m-d\TH:i', (string) mzcrm_meta($id, 'date'), wp_timezone());
+	return $d ? $d->getTimestamp() : 0;
+}
+
 function mzcrm_meta($id, $key) {
 	return get_post_meta($id, '_mz_' . $key, true);
 }
@@ -160,6 +166,9 @@ function mzcrm_meta_box($post) {
 	if ($post->post_type === 'mz_rank' || $post->post_type === 'mz_webinar') {
 		$size = $post->post_type === 'mz_rank' ? '۱۰۸۰×۱۰۸۰ (مربع)' : '۱۰۸۰×۱۳۵۰ (پوستر عمودی)';
 		echo '<p class="description">اندازه پیشنهادی تصویر شاخص: ' . esc_html($size) . '. وردپرس خودش برش می‌زند.</p>';
+	}
+	if ($post->post_type === 'mz_voice') {
+		echo '<p class="description">«تصویر شاخص» = عکس کارنامه یا اسکرین‌شات پیام رضایت (اختیاری). «چکیده» = متن رضایت (اختیاری). ویس، متن و کارنامه هر کدام جدا هم نمایش داده می‌شوند.</p>';
 	}
 	?>
 	<script>
@@ -221,4 +230,98 @@ function mzcrm_upcoming_webinars($n = 3) {
 // Campaign landing pages use the page excerpt as the line under the headline.
 add_action('init', function () {
 	add_post_type_support('page', 'excerpt');
+});
+
+/**
+ * Webinar reminder: every 15 minutes (on the CRM retry cron), webinars starting within two hours ask
+ * the CRM to text their registrants once. The CRM finds them by the webinar's form name, sends the
+ * pattern set in the finance panel, and skips anyone already reminded; no phone numbers live here.
+ */
+add_action('mzcrm_retry', 'mzcrm_webinar_reminders', 20);
+
+function mzcrm_webinar_reminders() {
+	$o = mzcrm_opt();
+	if (!$o['crm_url'] || !$o['crm_key']) {
+		return;
+	}
+	$due = get_posts(array(
+		'post_type'      => 'mz_webinar',
+		'post_status'    => 'publish',
+		'posts_per_page' => 5,
+		'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery
+			array('key' => '_mz_date', 'value' => array(wp_date('Y-m-d\TH:i'), wp_date('Y-m-d\TH:i', time() + 2 * HOUR_IN_SECONDS)), 'compare' => 'BETWEEN'),
+			array('key' => '_mz_reminded', 'compare' => 'NOT EXISTS'),
+		),
+	));
+	$url = preg_replace('#/leads/?$#', '/webinar-reminder', $o['crm_url']);
+	foreach ($due as $w) {
+		$title = get_the_title($w);
+		$ts = mzcrm_webinar_ts($w->ID);
+		$res = wp_remote_post($url, array(
+			'timeout' => 20,
+			'headers' => array('Content-Type' => 'application/json', 'X-CRM-Key' => $o['crm_key']),
+			'body'    => wp_json_encode(array(
+				'form'  => 'وبینار: ' . mb_substr($title, 0, 70), // same name the sign-up form sends
+				'title' => mb_substr($title, 0, 60),
+				'at'    => $ts ? wp_date('H:i', $ts) : '',
+			)),
+		));
+		if (is_wp_error($res) || (int) wp_remote_retrieve_response_code($res) !== 200) {
+			continue; // try again on the next tick; the CRM never texts anyone twice
+		}
+		$j = json_decode(wp_remote_retrieve_body($res), true);
+		if (is_array($j) && !empty($j['enabled'])) {
+			update_post_meta($w->ID, '_mz_reminded', current_time('mysql'));
+		}
+	}
+}
+
+/**
+ * Article views: pages are served from cache, so the article pings this route once per browser
+ * session; the count is kept in _mz_views and shown as a sortable «بازدید» column in «نوشته‌ها».
+ */
+add_action('rest_api_init', function () {
+	register_rest_route('momtazisho/v1', '/view/(?P<id>\d+)', array(
+		'methods'             => 'POST',
+		'callback'            => 'mzcrm_count_view',
+		'permission_callback' => '__return_true', // public counter, nothing else is written
+	));
+});
+
+function mzcrm_count_view(WP_REST_Request $req) {
+	$id = (int) $req['id'];
+	$ua = isset($_SERVER['HTTP_USER_AGENT']) ? (string) wp_unslash($_SERVER['HTTP_USER_AGENT']) : ''; // phpcs:ignore
+	if (!$ua || preg_match('/bot|crawl|spider|slurp|preview|fetch|monitor|curl|wget|python|headless/i', $ua)) {
+		return new WP_REST_Response(array('ok' => false), 200);
+	}
+	if (get_post_type($id) !== 'post' || get_post_status($id) !== 'publish') {
+		return new WP_REST_Response(array('ok' => false), 404);
+	}
+	$n = (int) get_post_meta($id, '_mz_views', true) + 1;
+	update_post_meta($id, '_mz_views', $n);
+	return new WP_REST_Response(array('ok' => true), 200);
+}
+
+add_filter('manage_post_posts_columns', function ($c) {
+	$c['mz_views'] = 'بازدید';
+	return $c;
+});
+add_action('manage_post_posts_custom_column', function ($col, $id) {
+	if ($col === 'mz_views') {
+		echo esc_html(number_format_i18n((int) get_post_meta($id, '_mz_views', true)));
+	}
+}, 10, 2);
+add_filter('manage_edit-post_sortable_columns', function ($c) {
+	$c['mz_views'] = 'mz_views';
+	return $c;
+});
+add_action('pre_get_posts', function ($q) {
+	if (is_admin() && $q->is_main_query() && $q->get('orderby') === 'mz_views') {
+		$q->set('meta_query', array( // phpcs:ignore WordPress.DB.SlowDBQuery
+			'relation' => 'OR',
+			'mz_v'     => array('key' => '_mz_views', 'type' => 'NUMERIC'),
+			array('key' => '_mz_views', 'compare' => 'NOT EXISTS'),
+		));
+		$q->set('orderby', 'mz_v');
+	}
 });

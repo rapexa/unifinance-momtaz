@@ -3,7 +3,7 @@
 <section class="section" style="padding-top:20px"><div class="wrap">
 	<?php if ($up) : ?>
 		<div class="grid grid-3">
-			<?php foreach ($up as $w) : $ts = strtotime(mzcrm_meta($w->ID, 'date')); ?>
+			<?php foreach ($up as $w) : $ts = mzcrm_webinar_ts($w->ID); ?>
 				<a class="card media-card reveal" href="<?php echo esc_url(get_permalink($w)); ?>">
 					<div class="thumb poster"><?php echo get_the_post_thumbnail($w, 'mz-webinar', array('loading' => 'lazy', 'alt' => '')); // phpcs:ignore ?><span class="tag badge brand"><?php echo esc_html(wp_date('j F — H:i', $ts)); ?></span></div>
 					<div class="media-body"><h3><?php echo esc_html(get_the_title($w)); ?></h3><div class="meta"><span><?php echo esc_html(mzcrm_meta($w->ID, 'teacher')); ?></span><span><?php echo (int) mzcrm_meta($w->ID, 'price') > 0 ? esc_html(mzt_fa(mzcrm_toman(mzcrm_meta($w->ID, 'price')))) : 'رایگان'; ?></span></div></div>

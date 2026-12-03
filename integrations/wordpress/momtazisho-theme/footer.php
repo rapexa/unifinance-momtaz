@@ -19,6 +19,7 @@
 					<li><a href="<?php echo esc_url(mzt_app('specialists')); ?>">مشاوره تلفنی با متخصص</a></li>
 					<li><a href="<?php echo esc_url(home_url('/courses/')); ?>">دوره‌های آموزشی</a></li>
 					<li><a href="<?php echo esc_url(home_url('/parents/')); ?>">باشگاه والدین</a></li>
+					<li><a href="<?php echo esc_url(home_url('/self-check/')); ?>">خودسنجی رایگان</a></li>
 				</ul>
 			</div>
 			<div>

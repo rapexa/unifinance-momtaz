@@ -31,6 +31,7 @@ var (
 	ErrCrmEmptyNote     = errors.New("متن یادداشت خالی است")
 	ErrCrmBadAssignee   = errors.New("کارشناس انتخاب‌شده یافت نشد")
 	ErrCrmBadLostReason = errors.New("دلیل عدم خرید یافت نشد")
+	ErrCrmBadWebinar    = errors.New("فرم وبینار نامعتبر است")
 )
 
 // CrmService keeps the sales funnel: contacts from the website and agents, their stage and history.
@@ -94,6 +95,7 @@ type CrmSettings struct {
 	SmsBodyID      int    `json:"sms_body_id"`
 	NoAnswerBodyID int    `json:"noanswer_body_id"`
 	DigestBodyID   int    `json:"digest_body_id"`
+	WebinarBodyID  int    `json:"webinar_body_id"`
 }
 
 func (s *CrmService) Settings(ctx context.Context) CrmSettings {
@@ -106,6 +108,7 @@ func (s *CrmService) Settings(ctx context.Context) CrmSettings {
 	out.SmsBodyID, _ = strconv.Atoi(s.setting(ctx, models.AppSettingCrmSmsBodyID))
 	out.NoAnswerBodyID, _ = strconv.Atoi(s.setting(ctx, models.AppSettingCrmNoAnswerBodyID))
 	out.DigestBodyID, _ = strconv.Atoi(s.setting(ctx, models.AppSettingCrmDigestBodyID))
+	out.WebinarBodyID, _ = strconv.Atoi(s.setting(ctx, models.AppSettingCrmWebinarBodyID))
 	return out
 }
 
@@ -126,6 +129,7 @@ func (s *CrmService) SaveSettings(ctx context.Context, in CrmSettings) error {
 		models.AppSettingCrmSmsBodyID:      in.SmsBodyID,
 		models.AppSettingCrmNoAnswerBodyID: in.NoAnswerBodyID,
 		models.AppSettingCrmDigestBodyID:   in.DigestBodyID,
+		models.AppSettingCrmWebinarBodyID:  in.WebinarBodyID,
 	} {
 		if v < 0 {
 			v = 0
@@ -462,6 +466,22 @@ func (s *CrmService) Submit(ctx context.Context, in Intake) (*models.CrmContact,
 			text += "\n" + m
 		}
 		kind := "SUBMIT"
+		if in.Event == "abandoned" {
+			// Started paying in the app and stopped: hot, call today unless they already bought.
+			text = "خرید ناتمام در اپ: " + clip(in.Plan, 150)
+			if in.AmountT > 0 {
+				text += fmt.Sprintf(" — %s تومان", groupThousands(in.AmountT))
+				if c.DealToman == 0 {
+					c.DealToman = in.AmountT
+				}
+			}
+			if in.OrderID != "" {
+				text += " — سفارش " + clip(in.OrderID, 40)
+			}
+			if st, err := s.stage(tx, c.StageID); err == nil && st.Kind != models.CrmStageWon {
+				c.NextFollowUpAt = &now
+			}
+		}
 		if purchase {
 			kind = "PURCHASE"
 			text = fmt.Sprintf("خرید از سایت: %s", clip(in.Plan, 150))

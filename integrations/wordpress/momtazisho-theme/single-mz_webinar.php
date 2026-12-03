@@ -5,7 +5,7 @@ get_header();
 while (have_posts()) :
 	the_post();
 	$id = get_the_ID();
-	$ts = strtotime(mzcrm_meta($id, 'date'));
+	$ts = mzcrm_webinar_ts($id);
 	$held = $ts && $ts < time();
 	$cap = (int) mzcrm_meta($id, 'capacity');
 	$reg = (int) get_post_meta($id, '_mz_registered', true);

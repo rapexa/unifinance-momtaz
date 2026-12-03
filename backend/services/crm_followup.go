@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/soheilsshh/unifinance-momtaz/models"
@@ -129,4 +130,51 @@ func (s *CrmService) RunDigest(ctx context.Context) int {
 		sent++
 	}
 	return sent
+}
+
+const webinarReminderPrefix = "یادآوری وبینار"
+
+// WebinarReminderResult says how many registrants were messaged.
+type WebinarReminderResult struct {
+	Enabled bool `json:"enabled"`
+	Sent    int  `json:"sent"`
+	Skipped int  `json:"skipped"`
+}
+
+// WebinarReminder sends the webinar pattern to every CRM contact who signed up through the given
+// webinar form (the website's «وبینار: <title>»), once per contact: a CALL-free activity marks it.
+// Only existing CRM contacts are messaged, so the site key cannot be used to text arbitrary numbers.
+func (s *CrmService) WebinarReminder(ctx context.Context, form, title, at string) (*WebinarReminderResult, error) {
+	form = clip(strings.TrimSpace(form), 80)
+	if !strings.HasPrefix(form, "وبینار: ") {
+		return nil, ErrCrmBadWebinar
+	}
+	body := s.Settings(ctx).WebinarBodyID
+	out := &WebinarReminderResult{Enabled: body > 0 && s.sms != nil}
+	if !out.Enabled {
+		return out, nil
+	}
+	submitted := "%«" + form + "»%"
+	marker := webinarReminderPrefix + " «" + form + "»"
+	var contacts []models.CrmContact
+	err := s.db.WithContext(ctx).Select("id", "phone").
+		Where("id IN (?)", s.db.Model(&models.CrmActivity{}).Select("contact_id").
+			Where("kind = ? AND text LIKE ?", "SUBMIT", submitted)).
+		Where("id NOT IN (?)", s.db.Model(&models.CrmActivity{}).Select("contact_id").
+			Where("kind = ? AND text = ?", "SMS", marker)).
+		Limit(1000).Find(&contacts).Error
+	if err != nil {
+		return nil, err
+	}
+	params := []string{clip(title, 60), clip(at, 30)}
+	for _, c := range contacts {
+		if err := s.sms.SendPattern(c.Phone, body, params); err != nil {
+			log.Printf("crm: webinar reminder to contact %d: %v", c.ID, err)
+			out.Skipped++
+			continue
+		}
+		s.db.WithContext(ctx).Create(&models.CrmActivity{ContactID: c.ID, Kind: "SMS", Text: marker, CreatedAt: s.now()})
+		out.Sent++
+	}
+	return out, nil
 }

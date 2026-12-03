@@ -65,7 +65,7 @@ $habits = array(
 <section class="section"><div class="wrap">
 	<?php mzt_head('وبینار والدین', 'وبینارهای پیش رو', '', get_post_type_archive_link('mz_webinar')); ?>
 	<div class="grid grid-3">
-		<?php foreach ($webinars as $w) : $ts = strtotime(mzcrm_meta($w->ID, 'date')); ?>
+		<?php foreach ($webinars as $w) : $ts = mzcrm_webinar_ts($w->ID); ?>
 			<a class="card media-card reveal" href="<?php echo esc_url(get_permalink($w)); ?>">
 				<div class="thumb poster"><?php echo get_the_post_thumbnail($w, 'mz-webinar', array('loading' => 'lazy', 'alt' => '')); // phpcs:ignore ?><span class="tag badge brand"><?php echo esc_html(wp_date('j F — H:i', $ts)); ?></span></div>
 				<div class="media-body"><h3><?php echo esc_html(get_the_title($w)); ?></h3></div>

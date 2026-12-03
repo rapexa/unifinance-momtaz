@@ -445,10 +445,11 @@ function SettingsTab({ meta }: { meta: CrmMeta }) {
   const [sms, setSms] = useState(String(meta.settings?.sms_body_id || ""));
   const [noAns, setNoAns] = useState(String(meta.settings?.noanswer_body_id || ""));
   const [digest, setDigest] = useState(String(meta.settings?.digest_body_id || ""));
+  const [webinar, setWebinar] = useState(String(meta.settings?.webinar_body_id || ""));
   const addStage = useMutation({ mutationFn: () => crmApi.createStage({ name: newStage, kind: "OPEN", color: "teal" }), onSuccess: () => { setNewStage(""); done(); }, onError });
   const reorder = useMutation({ mutationFn: crmApi.reorderStages, onSuccess: done, onError });
   const reason = useMutation({ mutationFn: (a: { id: number | null; name: string; active: boolean }) => crmApi.saveLostReason(a.id, a), onSuccess: () => { setNewReason(""); done(); }, onError });
-  const saveSettings = useMutation({ mutationFn: () => crmApi.saveSettings({ auto_assign: assign, sms_body_id: Number(sms) || 0, noanswer_body_id: Number(noAns) || 0, digest_body_id: Number(digest) || 0 }), onSuccess: () => { done(); toast({ title: "ذخیره شد" }); }, onError });
+  const saveSettings = useMutation({ mutationFn: () => crmApi.saveSettings({ auto_assign: assign, sms_body_id: Number(sms) || 0, noanswer_body_id: Number(noAns) || 0, digest_body_id: Number(digest) || 0, webinar_body_id: Number(webinar) || 0 }), onSuccess: () => { done(); toast({ title: "ذخیره شد" }); }, onError });
   const rotate = useMutation({ mutationFn: crmApi.rotateKey, onSuccess: () => { done(); toast({ title: "کلید تازه ساخته شد", description: "کلید جدید را در افزونه وردپرس هم عوض کنید." }); }, onError });
   const move = (i: number, d: -1 | 1) => {
     const ids = meta.stages.map((s) => s.id);
@@ -509,6 +510,11 @@ function SettingsTab({ meta }: { meta: CrmMeta }) {
           <Label className="text-xs text-muted-foreground">کد الگوی پیامک صبحگاهی کارشناس (اختیاری)</Label>
           <Input dir="ltr" inputMode="numeric" value={digest} onChange={(e) => setDigest(e.target.value.replace(/[^\d]/g, ""))} placeholder="یک متغیر: تعداد" />
           <p className="text-xs text-muted-foreground">هر روز ساعت ۹ صبح به هر کارشناسی که پیگیری عقب‌افتاده دارد فرستاده می‌شود؛ مثلاً «امروز {0} پیگیری در قیف فروش داری.» شماره کارشناس از «کاربران» خوانده می‌شود.</p>
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">کد الگوی پیامک یادآوری وبینار (اختیاری)</Label>
+          <Input dir="ltr" inputMode="numeric" value={webinar} onChange={(e) => setWebinar(e.target.value.replace(/[^\d]/g, ""))} placeholder="دو متغیر: عنوان، ساعت" />
+          <p className="text-xs text-muted-foreground">حدود یک ساعت و نیم قبل از هر وبینار سایت، یک بار به همه ثبت‌نامی‌هایش فرستاده می‌شود؛ مثلاً «وبینار {0} ساعت {1} شروع می‌شود؛ لینک ورود در سایت ممتازی‌شو.»</p>
         </div>
         <Button onClick={() => saveSettings.mutate()} disabled={saveSettings.isPending}>ذخیره</Button>
       </section>

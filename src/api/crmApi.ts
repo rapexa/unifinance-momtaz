@@ -27,6 +27,7 @@ export interface CrmSettings {
   sms_body_id: number;
   noanswer_body_id: number;
   digest_body_id: number;
+  webinar_body_id: number;
 }
 
 export interface CrmMeta {
@@ -76,7 +77,7 @@ export interface CrmActivity {
   ID: number;
   ContactID: number;
   UserID: number | null;
-  Kind: "SUBMIT" | "NOTE" | "CALL" | "STAGE" | "ASSIGN" | "PURCHASE" | "EDIT";
+  Kind: "SUBMIT" | "NOTE" | "CALL" | "STAGE" | "ASSIGN" | "PURCHASE" | "EDIT" | "SMS";
   Text: string;
   CreatedAt: string;
 }
@@ -255,4 +256,5 @@ export const ACTIVITY_LABELS: Record<CrmActivity["Kind"], string> = {
   ASSIGN: "ارجاع",
   PURCHASE: "خرید",
   EDIT: "ویرایش",
+  SMS: "پیامک",
 };

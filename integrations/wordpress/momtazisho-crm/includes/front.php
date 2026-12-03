@@ -85,7 +85,8 @@ function mzcrm_rest_lead(WP_REST_Request $req) {
 	if ($webinar && get_post_type($webinar) === 'mz_webinar') {
 		$payload['form'] = 'وبینار: ' . mb_substr(get_the_title($webinar), 0, 70);
 		$payload['message'] = 'ثبت‌نام وبینار ' . get_the_title($webinar);
-		$msg = 'ثبت‌نامت انجام شد ✅ زمان برگزاری: ' . mzcrm_meta($webinar, 'date');
+		$wts = mzcrm_webinar_ts($webinar);
+		$msg = 'ثبت‌نامت انجام شد ✅ زمان برگزاری: ' . ($wts ? wp_date('l j F، ساعت H:i', $wts) : mzcrm_meta($webinar, 'date'));
 		$join = mzcrm_meta($webinar, 'join');
 		if ($join) {
 			$msg .= ' — لینک ورود: ' . esc_url($join);

@@ -22,7 +22,7 @@ $voices = mzcrm_voices($args);
 				<article class="card voice reveal">
 					<div class="voice-head"><span class="ico"><?php echo mzt_icon('mic'); // phpcs:ignore ?></span><div><h3><?php echo esc_html(get_the_title($v)); ?></h3><div class="meta"><span><?php echo esc_html(mzcrm_meta($v->ID, 'grade')); ?></span><span><?php echo esc_html(mzcrm_meta($v->ID, 'year')); ?></span></div></div></div>
 					<?php if (mzcrm_meta($v->ID, 'before') || mzcrm_meta($v->ID, 'after')) : ?><div class="voice-change"><span><?php echo esc_html(mzcrm_meta($v->ID, 'before')); ?></span><b aria-hidden="true">←</b><span><?php echo esc_html(mzcrm_meta($v->ID, 'after')); ?></span></div><?php endif; ?>
-					<?php echo mzt_voice_player(mzcrm_meta($v->ID, 'audio'), get_the_title($v)); // phpcs:ignore ?>
+					<?php echo mzt_voice_player(mzcrm_meta($v->ID, 'audio'), get_the_title($v)) . mzt_voice_extras($v); // phpcs:ignore ?>
 				</article>
 			<?php endforeach; ?>
 		</div>

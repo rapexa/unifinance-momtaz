@@ -8,7 +8,7 @@ if (!defined('ABSPATH')) {
 	exit;
 }
 
-define('MZT_VER', '1.3.0');
+define('MZT_VER', '1.4.0');
 
 add_action('after_setup_theme', function () {
 	add_theme_support('title-tag');
@@ -67,12 +67,73 @@ add_action('customize_register', function ($c) {
 		'phone'       => array('شماره تماس (فوتر)', ''),
 		'address'     => array('نشانی (فوتر)', ''),
 		'enamad'      => array('کد نماد اعتماد (HTML)', ''),
+		'konkur_date' => array('تاریخ کنکور برای شمارش معکوس (شمسی، مثلاً ۱۴۰۶/۰۴/۱۰؛ خالی = نمایش داده نمی‌شود)', ''),
 	);
 	foreach ($fields as $k => $d) {
 		$c->add_setting('mzt_' . $k, array('default' => $d[1], 'sanitize_callback' => $k === 'enamad' ? 'mzt_kses_badge' : 'wp_kses_post'));
 		$c->add_control('mzt_' . $k, array('label' => $d[0], 'section' => 'mzt_home', 'type' => in_array($k, array('hero_text', 'enamad'), true) ? 'textarea' : 'text'));
 	}
 });
+
+/** Jalali → Gregorian (the usual jdf arithmetic). */
+function mzt_jalali_to_gregorian($jy, $jm, $jd) {
+	$jy += 1595;
+	$days = -355668 + 365 * $jy + intdiv($jy, 33) * 8 + intdiv(($jy % 33) + 3, 4) + $jd + ($jm < 7 ? ($jm - 1) * 31 : (($jm - 7) * 30) + 186);
+	$gy = 400 * intdiv($days, 146097);
+	$days %= 146097;
+	if ($days > 36524) {
+		$gy += 100 * intdiv(--$days, 36524);
+		$days %= 36524;
+		if ($days >= 365) {
+			$days++;
+		}
+	}
+	$gy += 4 * intdiv($days, 1461);
+	$days %= 1461;
+	if ($days > 365) {
+		$gy += intdiv($days - 1, 365);
+		$days = ($days - 1) % 365;
+	}
+	$gd = $days + 1;
+	$len = array(0, 31, (($gy % 4 === 0 && $gy % 100 !== 0) || $gy % 400 === 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31);
+	for ($gm = 0; $gm < 13 && $gd > $len[$gm]; $gm++) {
+		$gd -= $len[$gm];
+	}
+	return array($gy, $gm, $gd);
+}
+
+/** The konkur morning (8:00 Tehran) from the customizer date, Jalali or Gregorian; 0 if unset or past. */
+function mzt_konkur_ts() {
+	$raw = strtr((string) get_theme_mod('mzt_konkur_date', ''), array('۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9'));
+	if (!preg_match('/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/', $raw, $m)) {
+		return 0;
+	}
+	list($y, $mo, $d) = array((int) $m[1], (int) $m[2], (int) $m[3]);
+	if ($y < 1700) {
+		list($y, $mo, $d) = mzt_jalali_to_gregorian($y, $mo, $d);
+	}
+	if (!checkdate($mo, $d, $y)) {
+		return 0;
+	}
+	$t = (new DateTimeImmutable('now', new DateTimeZone('Asia/Tehran')))->setDate($y, $mo, $d)->setTime(8, 0)->getTimestamp();
+	return $t > time() ? $t : 0;
+}
+
+/** «۲۱۴ روز تا کنکور» card; the numbers are recounted in the browser so a cached page stays right. */
+function mzt_countdown() {
+	$ts = mzt_konkur_ts();
+	if (!$ts) {
+		return '';
+	}
+	$days = (int) floor(($ts - time()) / DAY_IN_SECONDS);
+	$h = '<div class="card countdown reveal" data-until="' . (int) $ts . '"><span class="kicker">شمارش معکوس کنکور</span><div class="cd-row">';
+	foreach (array('d' => array($days, 'روز'), 'h' => array(0, 'ساعت'), 'm' => array(0, 'دقیقه')) as $k => $v) {
+		$h .= '<div><b data-cd="' . $k . '">' . esc_html(mzt_fa($v[0])) . '</b><small>' . esc_html($v[1]) . '</small></div>';
+	}
+	$h .= '</div><p class="muted" style="margin:8px 0 0">هر روز این عدد کم می‌شه؛ برنامه‌ات چقدر جلوئه؟</p></div>';
+	$h .= "<script>(function(){var c=document.querySelector('.countdown[data-until]');if(!c)return;var fa=function(n){return String(n).replace(/\\d/g,function(d){return '۰۱۲۳۴۵۶۷۸۹'[d];});};function t(){var s=Math.max(0,c.dataset.until-Date.now()/1000);c.querySelector('[data-cd=d]').textContent=fa(Math.floor(s/86400));c.querySelector('[data-cd=h]').textContent=fa(Math.floor(s%86400/3600));c.querySelector('[data-cd=m]').textContent=fa(Math.floor(s%3600/60));}t();setInterval(t,30000);})();</script>";
+	return $h;
+}
 
 function mzt_kses_badge($v) {
 	return wp_kses($v, array('a' => array('href' => true, 'target' => true, 'referrerpolicy' => true), 'img' => array('src' => true, 'alt' => true, 'style' => true, 'id' => true, 'code' => true, 'referrerpolicy' => true)));
@@ -194,6 +255,25 @@ function mzt_voice_player($url, $label) {
 	return '<div class="player" data-player><button type="button" aria-label="' . esc_attr('پخش ویس ' . $label) . '">' . mzt_icon('play') . '</button><div class="bar" role="progressbar" aria-label="پیشرفت پخش" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><time>۰:۰۰</time><audio preload="none" src="' . esc_url($url) . '"></audio></div>';
 }
 
+/**
+ * What a voice card shows besides the audio: the written testimonial (the voice's excerpt) and the
+ * report card or chat screenshot (its featured image), which opens full size.
+ */
+function mzt_voice_extras($v) {
+	$h = '';
+	$quote = has_excerpt($v) ? get_the_excerpt($v) : '';
+	if ($quote) {
+		$h .= '<blockquote class="voice-quote">' . esc_html(wp_trim_words($quote, 45, '…')) . '</blockquote>';
+	}
+	if (has_post_thumbnail($v)) {
+		$full = get_the_post_thumbnail_url($v, 'full');
+		$h .= '<a class="voice-card-img" href="' . esc_url($full) . '" target="_blank" rel="noopener" aria-label="' . esc_attr('دیدن کارنامه ' . get_the_title($v)) . '">'
+			. get_the_post_thumbnail($v, 'medium_large', array('loading' => 'lazy', 'alt' => 'کارنامه ' . get_the_title($v)))
+			. '<span>' . esc_html('دیدن کارنامه') . '</span></a>';
+	}
+	return $h;
+}
+
 /** A related lead offer shown at the end of articles and rank pages. */
 function mzt_cta($title = 'نمی‌دونی از کجا شروع کنی؟', $text = 'شماره‌ات رو بذار؛ مشاور ممتازی‌شو باهات تماس می‌گیره و قدم اول رو با هم برمی‌داریم.', $form = '') {
 	echo '<div class="cta-box"><h3>' . esc_html($title) . '</h3><p class="muted" style="margin:0">' . esc_html($text) . '</p>';
@@ -234,7 +314,7 @@ add_filter('template_include', function ($template) {
 // Our own pages (courses from the app, parents' club) win over any Elementor/Studiare template that an
 // old page with the same address may carry.
 add_filter('template_include', function ($template) {
-	foreach (array('courses', 'parents') as $slug) {
+	foreach (array('courses', 'parents', 'self-check') as $slug) {
 		if (is_page($slug) && !isset($_GET['elementor-preview'])) { // phpcs:ignore WordPress.Security.NonceVerification
 			return get_template_directory() . '/page-' . $slug . '.php';
 		}
@@ -242,17 +322,23 @@ add_filter('template_include', function ($template) {
 	return $template;
 }, 999);
 
-// Create the pages behind /courses and /parents once (also after a zip update of the theme).
+// Create the pages behind /courses, /parents and /self-check, and the magazine sections, once (also after a zip update of the theme).
 add_action('init', function () {
-	if (get_option('mzt_pages_ver') === '1') {
+	if (get_option('mzt_pages_ver') === '2') {
 		return;
 	}
-	foreach (array('courses' => 'دوره‌های آموزشی', 'parents' => 'باشگاه والدین') as $slug => $title) {
+	foreach (array('courses' => 'دوره‌های آموزشی', 'parents' => 'باشگاه والدین', 'self-check' => 'خودسنجی رایگان') as $slug => $title) {
 		if (!get_page_by_path($slug)) {
 			wp_insert_post(array('post_type' => 'page', 'post_status' => 'publish', 'post_name' => $slug, 'post_title' => $title, 'post_content' => ''));
 		}
 	}
-	update_option('mzt_pages_ver', '1');
+	// Magazine sections; existing categories with the same name are left alone.
+	foreach (array('konkur' => 'کنکور', 'study-method' => 'روش مطالعه', 'planning' => 'برنامه‌ریزی', 'focus' => 'تمرکز و انگیزه', 'psychology' => 'روانشناسی', 'major' => 'انتخاب رشته') as $slug => $name) {
+		if (!term_exists($name, 'category') && !term_exists($slug, 'category')) {
+			wp_insert_term($name, 'category', array('slug' => $slug));
+		}
+	}
+	update_option('mzt_pages_ver', '2');
 }, 30);
 
 // WP Rocket: our motion scripts must run on load, not on the first click.

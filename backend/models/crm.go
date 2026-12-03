@@ -119,4 +119,6 @@ const (
 	// Optional pattern sent each morning to every agent with due follow-ups; one variable: the count.
 	AppSettingCrmDigestBodyID = "crm_digest_body_id"
 	AppSettingCrmDigestDay    = "crm_digest_day" // last day (YYYY-MM-DD Tehran) the digest went out
+	// Optional pattern sent to webinar registrants shortly before it starts; variables: title, time.
+	AppSettingCrmWebinarBodyID = "crm_webinar_body_id"
 )

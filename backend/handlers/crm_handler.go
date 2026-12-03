@@ -36,7 +36,8 @@ func crmFail(c *gin.Context, err error) {
 		errors.Is(err, services.ErrCrmEmptyName), errors.Is(err, services.ErrCrmEmptyNote),
 		errors.Is(err, services.ErrCrmBadAssignee), errors.Is(err, services.ErrCrmBadLostReason),
 		errors.Is(err, services.ErrCrmLinkTitle), errors.Is(err, services.ErrCrmLinkCode),
-		errors.Is(err, services.ErrCrmLinkTarget), errors.Is(err, services.ErrCrmLinkPhone):
+		errors.Is(err, services.ErrCrmLinkTarget), errors.Is(err, services.ErrCrmLinkPhone),
+		errors.Is(err, services.ErrCrmBadWebinar):
 		code, msg = http.StatusBadRequest, err.Error()
 	}
 	c.JSON(code, gin.H{"error": msg})
@@ -393,6 +394,30 @@ func (h *CrmHandler) LinkClick(c *gin.Context) {
 	_ = c.ShouldBindJSON(&in)
 	to, ok := h.svc.Click(c.Request.Context(), c.Param("code"), in.UA)
 	c.JSON(http.StatusOK, gin.H{"ok": ok, "url": to})
+}
+
+// WebinarReminder handles POST /public/crm/webinar-reminder from the website's cron, shortly before a
+// webinar starts: it texts that webinar's registrants once.
+func (h *CrmHandler) WebinarReminder(c *gin.Context) {
+	if !h.svc.CheckAPIKey(c.Request.Context(), c.GetHeader("X-CRM-Key")) {
+		crmFail(c, services.ErrCrmBadKey)
+		return
+	}
+	var in struct {
+		Form  string `json:"form"`
+		Title string `json:"title"`
+		At    string `json:"at"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		crmFail(c, services.ErrCrmBadWebinar)
+		return
+	}
+	out, err := h.svc.WebinarReminder(c.Request.Context(), in.Form, in.Title, in.At)
+	if err != nil {
+		crmFail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, out)
 }
 
 // Links handles GET /crm/links: the builder's list with clicks, leads and sales, plus the link kinds.

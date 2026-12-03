@@ -23,6 +23,9 @@ while (have_posts()) :
 				<?php mzt_cta(); ?>
 			</div>
 		</article>
+		<?php if (function_exists('mzcrm_count_view') && get_post_type() === 'post') : ?>
+		<script>(function(){try{var k='mzv<?php echo (int) get_the_ID(); ?>';if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');}catch(e){}var u=<?php echo wp_json_encode(rest_url('momtazisho/v1/view/' . get_the_ID())); ?>;setTimeout(function(){if(navigator.sendBeacon){navigator.sendBeacon(u);}else{fetch(u,{method:'POST',keepalive:true});}},4000);})();</script>
+		<?php endif; ?>
 		<aside class="article-aside grid">
 			<div class="card aside-card"><h3 style="font-size:1rem">فهرست مطالب</h3><nav class="toc" data-toc aria-label="فهرست مطالب"></nav></div>
 			<?php

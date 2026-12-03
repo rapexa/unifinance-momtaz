@@ -157,7 +157,7 @@ $faces = array_slice(array_values(array_filter($specs_all, function ($x) { retur
 	<div class="wrap">
 		<?php mzt_head('رویدادهای ممتازی‌شو', 'وبینارهای پیش رو', 'ویژه دانش‌آموزان و والدین — ثبت‌نام با شماره موبایل', get_post_type_archive_link('mz_webinar')); ?>
 		<div class="grid grid-3">
-			<?php foreach ($webinars as $w) : $d = mzcrm_meta($w->ID, 'date'); $ts = $d ? strtotime($d) : 0; ?>
+			<?php foreach ($webinars as $w) : $ts = mzcrm_webinar_ts($w->ID); ?>
 				<a class="card webinar reveal" href="<?php echo esc_url(get_permalink($w)); ?>" style="color:inherit">
 					<div class="date-box"><b><?php echo esc_html($ts ? wp_date('j', $ts) : '—'); ?></b><span><?php echo esc_html($ts ? wp_date('F', $ts) : ''); ?></span></div>
 					<div><h3 style="font-size:1rem;margin:0 0 4px"><?php echo esc_html(get_the_title($w)); ?></h3>
@@ -192,7 +192,12 @@ $faces = array_slice(array_values(array_filter($specs_all, function ($x) { retur
 <section class="section" id="tools" style="padding-top:0">
 	<div class="wrap">
 		<?php mzt_head('جعبه ابزار رایگان', 'ابزارهایی که هر روز لازمت می‌شه', 'بدون ثبت‌نام استفاده کن؛ برای ذخیره نتیجه، عضو شو.', mzt_app('tools'), 'همه ابزارها'); ?>
+		<?php $countdown = mzt_countdown(); if ($countdown) : ?><div style="margin-bottom:18px"><?php echo $countdown; // phpcs:ignore ?></div><?php endif; ?>
 		<div class="grid grid-4 stagger">
+			<a class="card tile tilt" href="<?php echo esc_url(home_url('/self-check/')); ?>">
+				<span class="ico amber"><?php echo mzt_icon('check'); // phpcs:ignore ?></span>
+				<span><h3>عارضه‌یابی تحصیلی</h3><p>۲ دقیقه؛ ببین مشکل درس خوندنت کجاست (+ گوشی و تمرکز).</p></span>
+			</a>
 			<?php foreach (($plugin ? mzcrm_tools() : array()) as $i => $t) : $tone = array('', 'navy', 'amber', 'rose'); ?>
 				<a class="card tile tilt" href="<?php echo esc_url(mzt_app($t['path'])); ?>">
 					<span class="ico <?php echo esc_attr($tone[$i % 4]); ?>"><?php echo mzt_icon($t['icon']); // phpcs:ignore ?></span>
@@ -218,7 +223,7 @@ $faces = array_slice(array_values(array_filter($specs_all, function ($x) { retur
 						<?php if (mzcrm_meta($v->ID, 'before') || mzcrm_meta($v->ID, 'after')) : ?>
 							<div class="voice-change"><span><?php echo esc_html(mzcrm_meta($v->ID, 'before')); ?></span><b aria-hidden="true">←</b><span><?php echo esc_html(mzcrm_meta($v->ID, 'after')); ?></span></div>
 						<?php endif; ?>
-						<?php echo mzt_voice_player(mzcrm_meta($v->ID, 'audio'), get_the_title($v)); // phpcs:ignore ?>
+						<?php echo mzt_voice_player(mzcrm_meta($v->ID, 'audio'), get_the_title($v)) . mzt_voice_extras($v); // phpcs:ignore ?>
 					</article>
 				<?php endforeach; ?>
 			</div>
