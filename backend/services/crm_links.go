@@ -43,7 +43,7 @@ var CrmLinkPurposes = []CrmLinkPurpose{
 	{"lead", "جذب لید (دریافت مشاوره)", SiteURL + "/moshavere/", "صفحه دریافت مشاوره؛ فقط شماره اجباری"},
 	{"app", "تبلیغ و دانلود اپ", SiteURL + "/app/", "لندینگ دانلود اپ؛ بازدید، دانلود و ثبت‌نام هر تبلیغ جدا شمرده می‌شود"},
 	{"signup_personal", "ثبت‌نام فردی در اپ", AppURL + "/login", "ورود و ثبت‌نام در اپ مشاوره"},
-	{"signup_school", "ثبت‌نام مدرسه", SiteURL + "/moshavere/?form=school", "فرم مخصوص مدارس (نام مدرسه و شهر)"},
+	{"signup_school", "ثبت‌نام مدرسه", SiteURL + "/schools/", "صفحه همکاری با مدارس و فرم درخواست مدرسه"},
 	{"signup_general", "ثبت‌نام عمومی", SiteURL + "/moshavere/?form=general", "فرم کامل با نام، پایه و رشته"},
 	{"renewal", "تمدید طرح", AppURL + "/package", "صفحه طرح‌ها در اپ"},
 	{"installment", "پرداخت قسط", SiteURL + "/moshavere/?form=installment", "شماره را می‌گیرد تا لینک پرداخت قسط فرستاده شود"},

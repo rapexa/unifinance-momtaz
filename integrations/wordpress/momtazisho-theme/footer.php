@@ -20,6 +20,7 @@
 					<li><a href="<?php echo esc_url(home_url('/courses/')); ?>">دوره‌های آموزشی</a></li>
 					<li><a href="<?php echo esc_url(home_url('/parents/')); ?>">باشگاه والدین</a></li>
 					<li><a href="<?php echo esc_url(home_url('/self-check/')); ?>">خودسنجی رایگان</a></li>
+					<li><a href="<?php echo esc_url(home_url('/schools/')); ?>">همکاری با مدارس</a></li>
 				</ul>
 			</div>
 			<div>
