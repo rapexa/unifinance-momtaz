@@ -25,7 +25,7 @@ func crmFail(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, services.ErrCrmNotFound):
 		code, msg = http.StatusNotFound, err.Error()
-	case errors.Is(err, services.ErrCrmDuplicate):
+	case errors.Is(err, services.ErrCrmDuplicate), errors.Is(err, services.ErrCrmLinkTaken):
 		code, msg = http.StatusConflict, err.Error()
 	case errors.Is(err, services.ErrCrmRateLimited):
 		code, msg = http.StatusTooManyRequests, err.Error()
@@ -34,7 +34,9 @@ func crmFail(c *gin.Context, err error) {
 	case errors.Is(err, services.ErrLeadInvalidPhone), errors.Is(err, services.ErrCrmBadStage),
 		errors.Is(err, services.ErrCrmStageInUse), errors.Is(err, services.ErrCrmLastStage),
 		errors.Is(err, services.ErrCrmEmptyName), errors.Is(err, services.ErrCrmEmptyNote),
-		errors.Is(err, services.ErrCrmBadAssignee), errors.Is(err, services.ErrCrmBadLostReason):
+		errors.Is(err, services.ErrCrmBadAssignee), errors.Is(err, services.ErrCrmBadLostReason),
+		errors.Is(err, services.ErrCrmLinkTitle), errors.Is(err, services.ErrCrmLinkCode),
+		errors.Is(err, services.ErrCrmLinkTarget), errors.Is(err, services.ErrCrmLinkPhone):
 		code, msg = http.StatusBadRequest, err.Error()
 	}
 	c.JSON(code, gin.H{"error": msg})
@@ -63,7 +65,7 @@ func contactDTO(x *models.CrmContact) gin.H {
 		"id": x.ID, "name": x.Name, "phone": x.Phone, "parent_phone": x.ParentPhone, "audience": x.Audience,
 		"grade": x.Grade, "field": x.Field, "province": x.Province, "city": x.City, "school": x.School,
 		"source": x.Source, "source_label": services.SourceLabel(x.Source), "campaign": x.Campaign, "form": x.Form,
-		"landing_url": x.LandingURL, "referrer": x.Referrer,
+		"landing_url": x.LandingURL, "referrer": x.Referrer, "link_id": x.LinkID,
 		"stage_id": x.StageID, "stage_changed_at": x.StageChangedAt, "lost_reason_id": x.LostReasonID,
 		"assignee_id": x.AssigneeID, "interested_plan": x.InterestedPlan, "deal_toman": x.DealToman,
 		"next_follow_up_at": x.NextFollowUpAt, "consent": x.Consent, "note": x.Note,
@@ -375,4 +377,74 @@ func (h *CrmHandler) RotateKey(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"api_key": k, "at": time.Now()})
+}
+
+// ---------------------------------------------------------------- smart links
+
+// LinkClick handles POST /public/crm/links/:code/click from the website's /go/<code> page.
+func (h *CrmHandler) LinkClick(c *gin.Context) {
+	if !h.svc.CheckAPIKey(c.Request.Context(), c.GetHeader("X-CRM-Key")) {
+		crmFail(c, services.ErrCrmBadKey)
+		return
+	}
+	var in struct {
+		UA string `json:"ua"`
+	}
+	_ = c.ShouldBindJSON(&in)
+	to, ok := h.svc.Click(c.Request.Context(), c.Param("code"), in.UA)
+	c.JSON(http.StatusOK, gin.H{"ok": ok, "url": to})
+}
+
+// Links handles GET /crm/links: the builder's list with clicks, leads and sales, plus the link kinds.
+func (h *CrmHandler) Links(c *gin.Context) {
+	rows, err := h.svc.Links(c.Request.Context(), middleware.DataScopeUserID(c))
+	if err != nil {
+		crmFail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"links": rows, "purposes": services.CrmLinkPurposes, "base": services.SiteURL + "/go/"})
+}
+
+func (h *CrmHandler) CreateLink(c *gin.Context) {
+	var in services.CrmLinkInput
+	if err := c.ShouldBindJSON(&in); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "اطلاعات ارسالی نامعتبر است"})
+		return
+	}
+	row, err := h.svc.CreateLink(c.Request.Context(), in, currentUser(c), middleware.DataScopeUserID(c))
+	if err != nil {
+		crmFail(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, row)
+}
+
+func (h *CrmHandler) UpdateLink(c *gin.Context) {
+	id, ok := idParamCrm(c)
+	if !ok {
+		return
+	}
+	var in services.CrmLinkInput
+	if err := c.ShouldBindJSON(&in); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "اطلاعات ارسالی نامعتبر است"})
+		return
+	}
+	row, err := h.svc.UpdateLink(c.Request.Context(), id, in, middleware.DataScopeUserID(c))
+	if err != nil {
+		crmFail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, row)
+}
+
+func (h *CrmHandler) DeleteLink(c *gin.Context) {
+	id, ok := idParamCrm(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.DeleteLink(c.Request.Context(), id, middleware.DataScopeUserID(c)); err != nil {
+		crmFail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }

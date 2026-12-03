@@ -152,6 +152,7 @@ func main() {
 	api.POST("/public/leads", leadHandler.Submit)
 	// Website (WordPress) → sales CRM, authenticated with the site key in X-CRM-Key.
 	api.POST("/public/crm/leads", crmHandler.Intake)
+	api.POST("/public/crm/links/:code/click", crmHandler.LinkClick)
 
 	// Public auth routes
 	authGroup := api.Group("/auth")
@@ -325,6 +326,10 @@ func main() {
 		crm.PUT("/lost-reasons/:id", crmHandler.SaveLostReason)
 		crm.PUT("/settings", crmHandler.SaveSettings)
 		crm.POST("/settings/key", crmHandler.RotateKey)
+		crm.GET("/links", crmHandler.Links)
+		crm.POST("/links", crmHandler.CreateLink)
+		crm.PUT("/links/:id", crmHandler.UpdateLink)
+		crm.DELETE("/links/:id", crmHandler.DeleteLink)
 	}
 
 	// Dashboard: only for users with DASHBOARD permission (admin by default)

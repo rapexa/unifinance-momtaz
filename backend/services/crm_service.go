@@ -282,6 +282,7 @@ type Intake struct {
 	Field      string `json:"field"`
 	Province   string `json:"province"`
 	City       string `json:"city"`
+	School     string `json:"school"`
 	Source     string `json:"source"`
 	Campaign   string `json:"campaign"`
 	Form       string `json:"form"`
@@ -292,6 +293,7 @@ type Intake struct {
 	Plan       string `json:"plan"`
 	AmountT    int64  `json:"amount_toman"`
 	OrderID    string `json:"order_id"`
+	Link       string `json:"link"` // smart link code (lk) the visitor arrived with
 	VisitorIP  string `json:"visitor_ip"`
 }
 
@@ -380,6 +382,7 @@ func (s *CrmService) Submit(ctx context.Context, in Intake) (*models.CrmContact,
 	created := false
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		now := s.now()
+		link := s.linkForIntake(tx, in.Link)
 		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("phone = ?", phone).First(&c).Error
 		switch {
 		case errors.Is(err, gorm.ErrRecordNotFound):
@@ -389,11 +392,25 @@ func (s *CrmService) Submit(ctx context.Context, in Intake) (*models.CrmContact,
 			}
 			c = models.CrmContact{Phone: phone, Source: src, Campaign: clip(in.Campaign, 120), Form: form,
 				LandingURL: clip(in.LandingURL, 255), Referrer: clip(in.Referrer, 255),
-				StageID: first.ID, ReachedPos: first.Position, StageChangedAt: now, Requests: 0, LastRequestAt: now,
-				AssigneeID: s.nextAssignee(ctx, tx)}
+				StageID: first.ID, ReachedPos: first.Position, StageChangedAt: now, Requests: 0, LastRequestAt: now}
+			if link != nil {
+				if strings.TrimSpace(in.Source) == "" && link.Source != "" {
+					c.Source = link.Source
+				}
+				if c.Campaign == "" {
+					c.Campaign = link.Campaign
+				}
+				c.AssigneeID = link.AssigneeID
+			}
+			if c.AssigneeID == nil {
+				c.AssigneeID = s.nextAssignee(ctx, tx)
+			}
 			created = true
 		case err != nil:
 			return err
+		}
+		if link != nil && c.LinkID == nil {
+			c.LinkID = &link.ID
 		}
 		fill(&c.Name, in.Name, 150)
 		if a := strings.ToUpper(strings.TrimSpace(in.Audience)); (a == "STUDENT" || a == "PARENT") && c.Audience == "" {
@@ -403,6 +420,7 @@ func (s *CrmService) Submit(ctx context.Context, in Intake) (*models.CrmContact,
 		fill(&c.Field, in.Field, 30)
 		fill(&c.Province, in.Province, 40)
 		fill(&c.City, in.City, 60)
+		fill(&c.School, in.School, 120)
 		fill(&c.InterestedPlan, in.Plan, 150)
 		if in.Consent {
 			c.Consent = true
@@ -411,7 +429,17 @@ func (s *CrmService) Submit(ctx context.Context, in Intake) (*models.CrmContact,
 		c.LastRequestAt = now
 		text := fmt.Sprintf("ثبت از «%s»", form)
 		if strings.TrimSpace(in.Source) != "" || created {
-			text += " — منبع: " + SourceLabel(src)
+			shown := src
+			if created {
+				shown = c.Source
+			}
+			text += " — منبع: " + SourceLabel(shown)
+		}
+		if link != nil {
+			text += " — لینک «" + link.Title + "»"
+			if link.ReferrerPhone != "" && link.ReferrerPhone != phone {
+				text += " — معرف: " + link.ReferrerPhone
+			}
 		}
 		if !created {
 			text = "درخواست دوباره: " + text
@@ -867,8 +895,6 @@ type CrmReport struct {
 	Daily       []CrmCount      `json:"daily"` // key = YYYY-MM-DD (Tehran)
 }
 
-
-
 // Report summarises contacts that arrived in the last `days` days.
 func (s *CrmService) Report(ctx context.Context, days int, scope *uint) (*CrmReport, error) {
 	if days <= 0 || days > 3650 {
@@ -1009,7 +1035,9 @@ func (s *CrmService) Report(ctx context.Context, days int, scope *uint) (*CrmRep
 		r.Daily = append(r.Daily, CrmCount{Key: k, Total: daily[k]})
 	}
 	byTotal := func(x []CrmCount) {
-		sort.Slice(x, func(i, j int) bool { return x[i].Total > x[j].Total || (x[i].Total == x[j].Total && x[i].Label < x[j].Label) })
+		sort.Slice(x, func(i, j int) bool {
+			return x[i].Total > x[j].Total || (x[i].Total == x[j].Total && x[i].Label < x[j].Label)
+		})
 	}
 	byTotal(r.Sources)
 	byTotal(r.Forms)

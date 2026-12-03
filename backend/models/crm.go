@@ -56,6 +56,9 @@ type CrmContact struct {
 	LandingURL string `gorm:"size:255"`
 	Referrer   string `gorm:"size:255"`
 
+	// LinkID is the smart link (/go/<code>) that first brought this contact, if any.
+	LinkID *uint `gorm:"index"`
+
 	StageID        uint       `gorm:"not null;index"`
 	ReachedPos     int        `gorm:"not null;default:0"` // furthest non-lost stage position, for the funnel
 	StageChangedAt time.Time  `gorm:"index"`
@@ -81,6 +84,29 @@ type CrmActivity struct {
 	Kind      string    `gorm:"size:20;not null"` // SUBMIT | NOTE | CALL | STAGE | ASSIGN | PURCHASE | EDIT
 	Text      string    `gorm:"type:text"`
 	CreatedAt time.Time `gorm:"index"`
+}
+
+// CrmLink is a short tracked link (momtazisho.ir/go/<code>) made in the link builder: it sends the
+// visitor to a page with its source, campaign and own code attached, so clicks, leads and sales can be
+// counted per link, and new contacts from it go to the link's agent.
+type CrmLink struct {
+	ID       uint   `gorm:"primaryKey" json:"id"`
+	Code     string `gorm:"size:40;not null;uniqueIndex" json:"code"`
+	Title    string `gorm:"size:150;not null" json:"title"`
+	Purpose  string `gorm:"size:20;not null;index" json:"purpose"`
+	Target   string `gorm:"size:500;not null" json:"target"` // destination before tracking parameters
+	Source   string `gorm:"size:40" json:"source"`
+	Campaign string `gorm:"size:120" json:"campaign"`
+	// AssigneeID receives new contacts that arrive through this link (instead of the rotation).
+	AssigneeID *uint `gorm:"index" json:"assignee_id"`
+	// ReferrerPhone is the student who shares a "refer a friend" link.
+	ReferrerPhone string     `gorm:"size:20" json:"referrer_phone"`
+	Active        bool       `gorm:"not null;default:true" json:"active"`
+	Clicks        int64      `gorm:"not null;default:0" json:"clicks"`
+	LastClickAt   *time.Time `json:"last_click_at"`
+	CreatedBy     *uint      `gorm:"index" json:"created_by"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"-"`
 }
 
 const (

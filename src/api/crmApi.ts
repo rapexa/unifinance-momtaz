@@ -54,6 +54,7 @@ export interface CrmContact {
   form: string;
   landing_url: string;
   referrer: string;
+  link_id: number | null;
   stage_id: number;
   stage_changed_at: string;
   lost_reason_id: number | null;
@@ -125,6 +126,48 @@ export type ContactPatch = Partial<{
   note: string;
 }>;
 
+export interface CrmLinkPurpose {
+  key: string;
+  label: string;
+  target: string;
+  hint: string;
+}
+
+export interface CrmLink {
+  id: number;
+  code: string;
+  title: string;
+  purpose: string;
+  purpose_label: string;
+  target: string;
+  source: string;
+  source_label: string;
+  campaign: string;
+  assignee_id: number | null;
+  referrer_phone: string;
+  active: boolean;
+  clicks: number;
+  last_click_at: string | null;
+  created_at: string;
+  url: string;
+  redirect: string;
+  leads: number;
+  won: number;
+  won_toman: number;
+}
+
+export interface CrmLinkInput {
+  title: string;
+  code?: string;
+  purpose: string;
+  target: string;
+  source: string;
+  campaign: string;
+  assignee_id: number | null;
+  referrer_phone: string;
+  active?: boolean;
+}
+
 async function call<T>(path: string, init: RequestInit = {}, fallback = "خطا در ارتباط با سرور"): Promise<T> {
   const res = await authFetch(`${API_BASE}${path}`, {
     ...init,
@@ -159,6 +202,10 @@ export const crmApi = {
   saveLostReason: (id: number | null, p: { name: string; active: boolean }) =>
     call<CrmLostReason>(id ? `/crm/lost-reasons/${id}` : "/crm/lost-reasons", json(id ? "PUT" : "POST", p)),
   saveSettings: (p: CrmSettings) => call<CrmSettings>("/crm/settings", json("PUT", p)),
+  links: () => call<{ links: CrmLink[]; purposes: CrmLinkPurpose[]; base: string }>("/crm/links"),
+  createLink: (p: CrmLinkInput) => call<CrmLink>("/crm/links", json("POST", p), "ساخت لینک ناموفق بود"),
+  updateLink: (id: number, p: CrmLinkInput) => call<CrmLink>(`/crm/links/${id}`, json("PUT", p), "ذخیره لینک ناموفق بود"),
+  deleteLink: (id: number) => call<void>(`/crm/links/${id}`, { method: "DELETE" }, "حذف لینک ناموفق بود"),
   rotateKey: () => call<{ api_key: string }>("/crm/settings/key", { method: "POST" }),
 };
 

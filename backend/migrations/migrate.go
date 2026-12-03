@@ -111,6 +111,7 @@ func autoMigrate(db *gorm.DB) {
 		&models.CrmLostReason{},
 		&models.CrmContact{},
 		&models.CrmActivity{},
+		&models.CrmLink{},
 	); err != nil {
 		log.Fatalf("migrations: auto-migrate failed: %v", err)
 	}

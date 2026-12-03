@@ -64,6 +64,9 @@ function mzcrm_rest_lead(WP_REST_Request $req) {
 		'grade'       => mzcrm_pick($s('grade'), mzcrm_grades()),
 		'field'       => mzcrm_pick($s('field'), mzcrm_fields()),
 		'province'    => mzcrm_pick($s('province'), mzcrm_provinces()),
+		'city'        => $s('city', 60),
+		'school'      => $s('school', 120),
+		'link'        => preg_replace('/[^A-Za-z0-9_-]/', '', $s('link', 40)),
 		'source'      => $s('source', 40),
 		'campaign'    => $s('campaign', 120),
 		'form'        => $s('form', 80) ?: 'فرم سایت',
@@ -157,6 +160,15 @@ function mzcrm_form_html(array $a) {
 	if (in_array('province', $fields, true)) {
 		$h .= mzcrm_select('province', 'استان', mzcrm_provinces());
 	}
+	if (in_array('school', $fields, true)) {
+		$h .= '<label class="mzcrm-field"><span>نام مدرسه</span><input name="school" type="text" maxlength="120"></label>';
+	}
+	if (in_array('city', $fields, true)) {
+		$h .= '<label class="mzcrm-field"><span>شهر <em>(اختیاری)</em></span><input name="city" type="text" maxlength="60"></label>';
+	}
+	if (in_array('message', $fields, true)) {
+		$h .= '<label class="mzcrm-field"><span>نظر یا پیشنهادت</span><textarea name="message" rows="4" maxlength="1000"></textarea></label>';
+	}
 	if (in_array('audience', $fields, true)) {
 		$h .= '<div class="mzcrm-seg" role="radiogroup" aria-label="ثبت‌کننده"><label><input type="radio" name="audience" value="STUDENT" checked> دانش‌آموزم</label><label><input type="radio" name="audience" value="PARENT"> والد دانش‌آموزم</label></div>';
 	}
@@ -242,3 +254,76 @@ add_filter('template_include', function ($template) {
 	}
 	return $template;
 }, 99);
+
+// ---------------------------------------------------------------- form presets for smart links
+
+/**
+ * Ready-made versions of the consultation page, picked with ?form=<key> by the link builder's link
+ * kinds (school sign-up, instalment, survey, ...). Unknown keys fall back to the page's own form.
+ */
+function mzcrm_form_presets() {
+	return array(
+		'school'      => array('form' => 'ثبت‌نام مدرسه', 'title' => 'همکاری ممتازی‌شو با مدرسه‌ها', 'text' => 'مدیر یا مشاور مدرسه هستید؟ شماره و نام مدرسه را بنویسید تا برای برنامه مشاوره گروهی دانش‌آموزان هماهنگ کنیم.', 'fields' => 'name,school,city,province', 'button' => 'ثبت درخواست مدرسه'),
+		'general'     => array('form' => 'ثبت‌نام عمومی', 'title' => '', 'text' => '', 'fields' => 'name,grade,field,province,audience', 'button' => ''),
+		'installment' => array('form' => 'پرداخت قسط', 'title' => 'پرداخت قسط', 'text' => 'شماره‌ای را که با آن ثبت‌نام کرده‌ای بنویس تا لینک پرداخت قسطت برایت فرستاده شود.', 'fields' => 'name', 'button' => 'دریافت لینک پرداخت'),
+		'profile'     => array('form' => 'تکمیل اطلاعات', 'title' => 'تکمیل اطلاعات', 'text' => 'با تکمیل این اطلاعات، مشاورت برنامه دقیق‌تری برایت می‌چیند.', 'fields' => 'name,grade,field,province,city,school,audience', 'button' => 'ثبت اطلاعات'),
+		'survey'      => array('form' => 'نظرسنجی', 'title' => 'نظرت برای ما مهم است', 'text' => 'تجربه‌ات از ممتازی‌شو را بنویس؛ همه نظرها را می‌خوانیم.', 'fields' => 'name,message', 'button' => 'ارسال نظر'),
+		'referral'    => array('form' => 'معرفی دوستان', 'title' => 'دوستت ممتازی‌شو را به تو پیشنهاد داده', 'text' => 'شماره‌ات را بنویس تا یک جلسه مشاوره برایت هماهنگ کنیم.', 'fields' => 'name,grade,field', 'button' => 'رزرو جلسه مشاوره'),
+	);
+}
+
+function mzcrm_form_preset() {
+	$key = isset($_GET['form']) ? sanitize_key(wp_unslash($_GET['form'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+	$all = mzcrm_form_presets();
+	return isset($all[$key]) ? $all[$key] : null;
+}
+
+// ---------------------------------------------------------------- short links: /go/<code>
+
+/**
+ * momtazisho.ir/go/<code> → asks the finance CRM where the link points (which also counts the click)
+ * and redirects. If the CRM cannot be reached, the last known target or the consultation page is used,
+ * still carrying the code so the lead is credited to the link.
+ */
+add_action('init', function () {
+	if (is_admin() || wp_doing_ajax() || empty($_SERVER['REQUEST_URI'])) {
+		return;
+	}
+	$path = wp_parse_url(wp_unslash($_SERVER['REQUEST_URI']), PHP_URL_PATH); // phpcs:ignore
+	$home = rtrim((string) wp_parse_url(home_url('/'), PHP_URL_PATH), '/');
+	if (!$path || !preg_match('#^' . preg_quote($home, '#') . '/go/([A-Za-z0-9_-]{2,40})/?$#', rawurldecode($path), $m)) {
+		return;
+	}
+	$to = mzcrm_go_resolve($m[1]);
+	nocache_headers();
+	header('X-Robots-Tag: noindex, nofollow');
+	wp_redirect($to, 302, 'Momtazisho'); // phpcs:ignore WordPress.Security.SafeRedirect -- targets include the app domain
+	exit;
+}, 0);
+
+function mzcrm_go_resolve($code) {
+	$cache = 'mzcrm_go_' . md5($code);
+	$o = mzcrm_opt();
+	if ($o['crm_url'] && $o['crm_key']) {
+		$url = preg_replace('#/leads/?$#', '/links/' . rawurlencode($code) . '/click', $o['crm_url']);
+		$ua = isset($_SERVER['HTTP_USER_AGENT']) ? mb_substr(sanitize_text_field(wp_unslash($_SERVER['HTTP_USER_AGENT'])), 0, 300) : '';
+		$res = wp_remote_post($url, array(
+			'timeout' => 4,
+			'headers' => array('Content-Type' => 'application/json', 'X-CRM-Key' => $o['crm_key']),
+			'body'    => wp_json_encode(array('ua' => $ua)),
+		));
+		if (!is_wp_error($res) && (int) wp_remote_retrieve_response_code($res) === 200) {
+			$j = json_decode(wp_remote_retrieve_body($res), true);
+			if (is_array($j) && !empty($j['url']) && preg_match('#^https://#', $j['url'])) {
+				if (!empty($j['ok'])) {
+					set_transient($cache, $j['url'], WEEK_IN_SECONDS);
+				} else {
+					delete_transient($cache);
+				}
+				return $j['url'];
+			}
+		}
+	}
+	$known = get_transient($cache);
+	return $known ? $known : home_url('/moshavere/?lk=' . rawurlencode($code));
+}

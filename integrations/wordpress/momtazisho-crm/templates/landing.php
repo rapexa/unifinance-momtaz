@@ -32,7 +32,19 @@ $labels = array('instagram' => 'اینستاگرام', 'telegram' => 'تلگرا
 	<?php
 	while (have_posts()) :
 		the_post();
-		echo do_shortcode('[momtazisho_lead_form form="' . esc_attr(get_the_title()) . '" fields="grade,field,province,audience"]');
+		$preset = mzcrm_form_preset();
+		if ($preset) {
+			echo do_shortcode(sprintf(
+				'[momtazisho_lead_form form="%s" fields="%s"%s%s%s]',
+				esc_attr($preset['form']),
+				esc_attr($preset['fields']),
+				$preset['title'] ? ' title="' . esc_attr($preset['title']) . '"' : '',
+				$preset['text'] ? ' text="' . esc_attr($preset['text']) . '"' : '',
+				$preset['button'] ? ' button="' . esc_attr($preset['button']) . '"' : ''
+			));
+		} else {
+			echo do_shortcode('[momtazisho_lead_form form="' . esc_attr(get_the_title()) . '" fields="grade,field,province,audience"]');
+		}
 		$content = trim(get_the_content());
 		if ($content !== '' && strpos($content, '[momtazisho_lead_form') === false) :
 			?>

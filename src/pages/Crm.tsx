@@ -23,6 +23,7 @@ import {
 } from "@/api/crmApi";
 import { formatIsoDateTimeShamsi, isoToJalaliString, jalaliToGregorianIso, toPersianDigits } from "@/lib/jalaliDate";
 import { cn } from "@/lib/utils";
+import { LinksTab } from "./CrmLinks";
 
 const fa = (n: number | string) => toPersianDigits(String(n));
 const money = (n: number) => `${toPersianDigits(n.toLocaleString("en-US"))} تومان`;
@@ -532,6 +533,7 @@ const Crm = () => {
           <TabsList>
             <TabsTrigger value="board">پرونده‌ها</TabsTrigger>
             <TabsTrigger value="reports">گزارش‌ها</TabsTrigger>
+            <TabsTrigger value="links">لینک‌ساز</TabsTrigger>
             {m.manager && <TabsTrigger value="settings">تنظیمات</TabsTrigger>}
           </TabsList>
 
@@ -562,6 +564,7 @@ const Crm = () => {
           </TabsContent>
 
           <TabsContent value="reports"><Reports meta={m} /></TabsContent>
+          <TabsContent value="links"><LinksTab meta={m} /></TabsContent>
           {m.manager && <TabsContent value="settings"><SettingsTab key={JSON.stringify(m.settings)} meta={m} /></TabsContent>}
         </Tabs>
       </div>
