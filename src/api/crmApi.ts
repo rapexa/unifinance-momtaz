@@ -28,6 +28,10 @@ export interface CrmSettings {
   noanswer_body_id: number;
   digest_body_id: number;
   webinar_body_id: number;
+  alert_phones: string[];
+  alert_body_id: number;
+  /** read-only: a free-text sender line is configured */
+  alert_text_ok?: boolean;
 }
 
 export interface CrmMeta {

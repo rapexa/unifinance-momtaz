@@ -446,10 +446,12 @@ function SettingsTab({ meta }: { meta: CrmMeta }) {
   const [noAns, setNoAns] = useState(String(meta.settings?.noanswer_body_id || ""));
   const [digest, setDigest] = useState(String(meta.settings?.digest_body_id || ""));
   const [webinar, setWebinar] = useState(String(meta.settings?.webinar_body_id || ""));
+  const [alertPhones, setAlertPhones] = useState((meta.settings?.alert_phones ?? []).join("، "));
+  const [alertBody, setAlertBody] = useState(String(meta.settings?.alert_body_id || ""));
   const addStage = useMutation({ mutationFn: () => crmApi.createStage({ name: newStage, kind: "OPEN", color: "teal" }), onSuccess: () => { setNewStage(""); done(); }, onError });
   const reorder = useMutation({ mutationFn: crmApi.reorderStages, onSuccess: done, onError });
   const reason = useMutation({ mutationFn: (a: { id: number | null; name: string; active: boolean }) => crmApi.saveLostReason(a.id, a), onSuccess: () => { setNewReason(""); done(); }, onError });
-  const saveSettings = useMutation({ mutationFn: () => crmApi.saveSettings({ auto_assign: assign, sms_body_id: Number(sms) || 0, noanswer_body_id: Number(noAns) || 0, digest_body_id: Number(digest) || 0, webinar_body_id: Number(webinar) || 0 }), onSuccess: () => { done(); toast({ title: "ذخیره شد" }); }, onError });
+  const saveSettings = useMutation({ mutationFn: () => crmApi.saveSettings({ auto_assign: assign, sms_body_id: Number(sms) || 0, noanswer_body_id: Number(noAns) || 0, digest_body_id: Number(digest) || 0, webinar_body_id: Number(webinar) || 0, alert_phones: alertPhones.split(/[,،\s]+/).filter(Boolean), alert_body_id: Number(alertBody) || 0 }), onSuccess: () => { done(); toast({ title: "ذخیره شد" }); }, onError });
   const rotate = useMutation({ mutationFn: crmApi.rotateKey, onSuccess: () => { done(); toast({ title: "کلید تازه ساخته شد", description: "کلید جدید را در افزونه وردپرس هم عوض کنید." }); }, onError });
   const move = (i: number, d: -1 | 1) => {
     const ids = meta.stages.map((s) => s.id);
@@ -515,6 +517,17 @@ function SettingsTab({ meta }: { meta: CrmMeta }) {
           <Label className="text-xs text-muted-foreground">کد الگوی پیامک یادآوری وبینار (اختیاری)</Label>
           <Input dir="ltr" inputMode="numeric" value={webinar} onChange={(e) => setWebinar(e.target.value.replace(/[^\d]/g, ""))} placeholder="دو متغیر: عنوان، ساعت" />
           <p className="text-xs text-muted-foreground">حدود یک ساعت و نیم قبل از هر وبینار سایت، یک بار به همه ثبت‌نامی‌هایش فرستاده می‌شود؛ مثلاً «وبینار {0} ساعت {1} شروع می‌شود؛ لینک ورود در سایت ممتازی‌شو.»</p>
+        </div>
+        <div className="space-y-1.5 rounded-lg bg-muted/50 p-3">
+          <Label className="text-xs font-semibold">پیامک به مدیر برای هر شماره تازه</Label>
+          <Input dir="ltr" inputMode="tel" value={alertPhones} onChange={(e) => setAlertPhones(e.target.value)} placeholder="09xxxxxxxxx (تا ۵ شماره، با ویرگول جدا کنید)" />
+          <Input dir="ltr" inputMode="numeric" value={alertBody} onChange={(e) => setAlertBody(e.target.value.replace(/[^\d]/g, ""))} placeholder="کد الگو — سه متغیر: نام، شماره، فرم" />
+          <p className="text-xs text-muted-foreground">
+            هر بار کسی در سایت شماره بگذارد، نام و شماره‌اش به این شماره‌ها پیامک می‌شود.
+            {meta.settings?.alert_text_ok
+              ? " اگر کد الگو خالی بماند، با خط اختصاصی پیامک فرستاده می‌شود."
+              : " خط اختصاصی تنظیم نشده؛ برای ارسال، کد الگو لازم است؛ مثلاً «شماره جدید: {0} — {1} از {2}»."}
+          </p>
         </div>
         <Button onClick={() => saveSettings.mutate()} disabled={saveSettings.isPending}>ذخیره</Button>
       </section>

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -96,6 +97,11 @@ type CrmSettings struct {
 	NoAnswerBodyID int    `json:"noanswer_body_id"`
 	DigestBodyID   int    `json:"digest_body_id"`
 	WebinarBodyID  int    `json:"webinar_body_id"`
+	// AlertPhones get an SMS for every number left on the site; AlertBodyID is the optional pattern
+	// (variables: name, phone, form). Without a pattern the free-text line is used when it is set up.
+	AlertPhones []string `json:"alert_phones"`
+	AlertBodyID int      `json:"alert_body_id"`
+	AlertTextOK bool     `json:"alert_text_ok"` // read-only: free-text line available
 }
 
 func (s *CrmService) Settings(ctx context.Context) CrmSettings {
@@ -109,6 +115,14 @@ func (s *CrmService) Settings(ctx context.Context) CrmSettings {
 	out.NoAnswerBodyID, _ = strconv.Atoi(s.setting(ctx, models.AppSettingCrmNoAnswerBodyID))
 	out.DigestBodyID, _ = strconv.Atoi(s.setting(ctx, models.AppSettingCrmDigestBodyID))
 	out.WebinarBodyID, _ = strconv.Atoi(s.setting(ctx, models.AppSettingCrmWebinarBodyID))
+	out.AlertBodyID, _ = strconv.Atoi(s.setting(ctx, models.AppSettingCrmAlertBodyID))
+	out.AlertPhones = []string{}
+	for _, p := range strings.Split(s.setting(ctx, models.AppSettingCrmAlertPhones), ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out.AlertPhones = append(out.AlertPhones, p)
+		}
+	}
+	out.AlertTextOK = s.sms != nil && s.sms.CanSendText()
 	return out
 }
 
@@ -125,11 +139,28 @@ func (s *CrmService) SaveSettings(ctx context.Context, in CrmSettings) error {
 	if err := s.setSetting(ctx, models.AppSettingCrmAutoAssign, strings.Join(ids, ",")); err != nil {
 		return err
 	}
+	phones := make([]string, 0, len(in.AlertPhones))
+	for _, p := range in.AlertPhones {
+		if strings.TrimSpace(p) == "" {
+			continue
+		}
+		n := NormalizeIranMobile(p)
+		if n == "" {
+			return ErrLeadInvalidPhone
+		}
+		if !slices.Contains(phones, n) && len(phones) < 5 {
+			phones = append(phones, n)
+		}
+	}
+	if err := s.setSetting(ctx, models.AppSettingCrmAlertPhones, strings.Join(phones, ",")); err != nil {
+		return err
+	}
 	for key, v := range map[string]int{
 		models.AppSettingCrmSmsBodyID:      in.SmsBodyID,
 		models.AppSettingCrmNoAnswerBodyID: in.NoAnswerBodyID,
 		models.AppSettingCrmDigestBodyID:   in.DigestBodyID,
 		models.AppSettingCrmWebinarBodyID:  in.WebinarBodyID,
+		models.AppSettingCrmAlertBodyID:    in.AlertBodyID,
 	} {
 		if v < 0 {
 			v = 0
@@ -520,6 +551,9 @@ func (s *CrmService) Submit(ctx context.Context, in Intake) (*models.CrmContact,
 	if err != nil {
 		return nil, false, err
 	}
+	if !purchase && in.Event != "abandoned" {
+		s.alertManagers(ctx, &c, form, created)
+	}
 	if created && !purchase {
 		if body := s.Settings(ctx).SmsBodyID; body > 0 && s.sms != nil {
 			go func(to string) {
@@ -530,6 +564,35 @@ func (s *CrmService) Submit(ctx context.Context, in Intake) (*models.CrmContact,
 		}
 	}
 	return &c, created, nil
+}
+
+// alertManagers texts the configured managers about a number left on the site.
+func (s *CrmService) alertManagers(ctx context.Context, c *models.CrmContact, form string, created bool) {
+	set := s.Settings(ctx)
+	if s.sms == nil || len(set.AlertPhones) == 0 || (set.AlertBodyID == 0 && !set.AlertTextOK) {
+		return
+	}
+	name := strings.TrimSpace(c.Name)
+	if name == "" {
+		name = "بدون نام"
+	}
+	text := fmt.Sprintf("شماره جدید در سایت ممتازی‌شو\n%s — %s\nفرم: %s", name, c.Phone, form)
+	if !created {
+		text = fmt.Sprintf("درخواست دوباره در سایت ممتازی‌شو\n%s — %s\nفرم: %s", name, c.Phone, form)
+	}
+	for _, to := range set.AlertPhones {
+		go func(to string) {
+			var err error
+			if set.AlertBodyID > 0 {
+				err = s.sms.SendPattern(to, set.AlertBodyID, []string{clip(name, 30), c.Phone, clip(form, 40)})
+			} else {
+				err = s.sms.SendText(to, text)
+			}
+			if err != nil {
+				log.Printf("crm: lead alert sms: %v", err)
+			}
+		}(to)
+	}
 }
 
 func groupThousands(n int64) string {

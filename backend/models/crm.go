@@ -121,4 +121,7 @@ const (
 	AppSettingCrmDigestDay    = "crm_digest_day" // last day (YYYY-MM-DD Tehran) the digest went out
 	// Optional pattern sent to webinar registrants shortly before it starts; variables: title, time.
 	AppSettingCrmWebinarBodyID = "crm_webinar_body_id"
+	// Managers who get an SMS for every number left on the site (comma-separated) and the optional pattern for it.
+	AppSettingCrmAlertPhones = "crm_alert_phones"
+	AppSettingCrmAlertBodyID = "crm_alert_body_id"
 )
