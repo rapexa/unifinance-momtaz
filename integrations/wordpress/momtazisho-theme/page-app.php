@@ -36,7 +36,8 @@ $features = array(
 <?php endif; ?>
 <?php wp_head(); ?>
 <style>
-.appl { min-height: 100dvh; background: radial-gradient(120% 60% at 50% 0%, #173a8a 0%, #0b1f4d 55%, #081638 100%); color: #fff; }
+html, body { overflow-x: hidden; }
+.appl { overflow-x: clip; min-height: 100dvh; background: radial-gradient(120% 60% at 50% 0%, #173a8a 0%, #0b1f4d 55%, #081638 100%); color: #fff; }
 .appl a { color: inherit; }
 .appl-top { display: flex; align-items: center; justify-content: space-between; max-width: 560px; margin: 0 auto; padding: 16px 20px; }
 .appl-top img { height: 30px; width: auto; }
