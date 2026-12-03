@@ -8,7 +8,7 @@ if (!defined('ABSPATH')) {
 	exit;
 }
 
-define('MZT_VER', '1.4.0');
+define('MZT_VER', '1.5.0');
 
 add_action('after_setup_theme', function () {
 	add_theme_support('title-tag');
@@ -69,6 +69,18 @@ add_action('customize_register', function ($c) {
 		'enamad'      => array('کد نماد اعتماد (HTML)', ''),
 		'konkur_date' => array('تاریخ کنکور برای شمارش معکوس (شمسی، مثلاً ۱۴۰۶/۰۴/۱۰؛ خالی = نمایش داده نمی‌شود)', ''),
 	);
+	// The app landing page (/app/) for ads: store addresses and the ad tracking IDs.
+	$c->add_section('mzt_applanding', array('title' => 'لندینگ دانلود اپ (/app)', 'priority' => 31));
+	foreach (array(
+		'app_apk'    => 'آدرس فایل APK (خالی = فایل روی سرور اپ)',
+		'app_bazaar' => 'آدرس اپ در کافه‌بازار (خالی = دکمه پنهان)',
+		'app_myket'  => 'آدرس اپ در مایکت (خالی = دکمه پنهان)',
+		'app_gtm'    => 'شناسه Google Tag Manager (مثل GTM-XXXXXXX، اختیاری)',
+		'app_ga4'    => 'شناسه Google Analytics 4 (مثل G-XXXXXXXXXX، اختیاری)',
+	) as $k => $label) {
+		$c->add_setting('mzt_' . $k, array('default' => '', 'sanitize_callback' => in_array($k, array('app_gtm', 'app_ga4'), true) ? 'sanitize_text_field' : 'esc_url_raw'));
+		$c->add_control('mzt_' . $k, array('label' => $label, 'section' => 'mzt_applanding', 'type' => in_array($k, array('app_gtm', 'app_ga4'), true) ? 'text' : 'url'));
+	}
 	foreach ($fields as $k => $d) {
 		$c->add_setting('mzt_' . $k, array('default' => $d[1], 'sanitize_callback' => $k === 'enamad' ? 'mzt_kses_badge' : 'wp_kses_post'));
 		$c->add_control('mzt_' . $k, array('label' => $d[0], 'section' => 'mzt_home', 'type' => in_array($k, array('hero_text', 'enamad'), true) ? 'textarea' : 'text'));
@@ -314,7 +326,7 @@ add_filter('template_include', function ($template) {
 // Our own pages (courses from the app, parents' club) win over any Elementor/Studiare template that an
 // old page with the same address may carry.
 add_filter('template_include', function ($template) {
-	foreach (array('courses', 'parents', 'self-check') as $slug) {
+	foreach (array('courses', 'parents', 'self-check', 'app') as $slug) {
 		if (is_page($slug) && !isset($_GET['elementor-preview'])) { // phpcs:ignore WordPress.Security.NonceVerification
 			return get_template_directory() . '/page-' . $slug . '.php';
 		}
@@ -324,10 +336,10 @@ add_filter('template_include', function ($template) {
 
 // Create the pages behind /courses, /parents and /self-check, and the magazine sections, once (also after a zip update of the theme).
 add_action('init', function () {
-	if (get_option('mzt_pages_ver') === '2') {
+	if (get_option('mzt_pages_ver') === '3') {
 		return;
 	}
-	foreach (array('courses' => 'دوره‌های آموزشی', 'parents' => 'باشگاه والدین', 'self-check' => 'خودسنجی رایگان') as $slug => $title) {
+	foreach (array('courses' => 'دوره‌های آموزشی', 'parents' => 'باشگاه والدین', 'self-check' => 'خودسنجی رایگان', 'app' => 'دانلود اپ ممتازی‌شو') as $slug => $title) {
 		if (!get_page_by_path($slug)) {
 			wp_insert_post(array('post_type' => 'page', 'post_status' => 'publish', 'post_name' => $slug, 'post_title' => $title, 'post_content' => ''));
 		}
@@ -338,7 +350,7 @@ add_action('init', function () {
 			wp_insert_term($name, 'category', array('slug' => $slug));
 		}
 	}
-	update_option('mzt_pages_ver', '2');
+	update_option('mzt_pages_ver', '3');
 }, 30);
 
 // WP Rocket: our motion scripts must run on load, not on the first click.

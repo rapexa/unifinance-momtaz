@@ -41,6 +41,7 @@ type CrmLinkPurpose struct {
 // CrmLinkPurposes lists the link kinds in the order the builder shows them.
 var CrmLinkPurposes = []CrmLinkPurpose{
 	{"lead", "جذب لید (دریافت مشاوره)", SiteURL + "/moshavere/", "صفحه دریافت مشاوره؛ فقط شماره اجباری"},
+	{"app", "تبلیغ و دانلود اپ", SiteURL + "/app/", "لندینگ دانلود اپ؛ بازدید، دانلود و ثبت‌نام هر تبلیغ جدا شمرده می‌شود"},
 	{"signup_personal", "ثبت‌نام فردی در اپ", AppURL + "/login", "ورود و ثبت‌نام در اپ مشاوره"},
 	{"signup_school", "ثبت‌نام مدرسه", SiteURL + "/moshavere/?form=school", "فرم مخصوص مدارس (نام مدرسه و شهر)"},
 	{"signup_general", "ثبت‌نام عمومی", SiteURL + "/moshavere/?form=general", "فرم کامل با نام، پایه و رشته"},
@@ -335,6 +336,16 @@ func (s *CrmService) Click(ctx context.Context, code, userAgent string) (string,
 			Updates(map[string]any{"clicks": gorm.Expr("clicks + 1"), "last_click_at": now})
 	}
 	return RedirectURL(&l), true
+}
+
+// Download counts a press on an app download button that came through this link.
+func (s *CrmService) Download(ctx context.Context, code, userAgent string) bool {
+	if !linkCodeRe.MatchString(code) || userAgent == "" || botUA.MatchString(userAgent) {
+		return false
+	}
+	res := s.db.WithContext(ctx).Model(&models.CrmLink{}).Where("code = ?", code).
+		UpdateColumn("downloads", gorm.Expr("downloads + 1"))
+	return res.Error == nil && res.RowsAffected > 0
 }
 
 // linkForIntake finds the link a form submission came through (even a switched-off one, since the

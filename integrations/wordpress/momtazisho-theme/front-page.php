@@ -66,14 +66,14 @@ $faces = array_slice(array_values(array_filter($specs_all, function ($x) { retur
 	<div class="wrap">
 		<div class="stats-grid stagger">
 			<div><b class="text-grad" data-count="<?php echo (int) count($specs_all); ?>">۰</b><span>مشاور و روانشناس</span></div>
-			<div><b class="text-grad" data-count="<?php echo (int) $online; ?>">۰</b><span>متخصص آنلاین همین الان</span></div>
+			<?php if ($online > 0) : ?><div><b class="text-grad" data-count="<?php echo (int) $online; ?>">۰</b><span>متخصص آنلاین همین الان</span></div><?php endif; ?>
 			<div><b class="text-grad" data-count="<?php echo (int) ($pk0 ? $pk0[0]['durationMonths'] : 3); ?>">۰</b><span>ماه همراهی مستمر</span></div>
 			<div><b class="text-grad" data-count="<?php echo (int) count($plugin ? mzcrm_tools() : array()); ?>">۰</b><span>ابزار رایگان درسی</span></div>
 		</div>
 	</div>
 </section>
 
-<section class="section" style="padding-bottom:0">
+<section class="section m-hide" style="padding-bottom:0">
 	<div class="wrap">
 		<div class="bento stagger">
 			<a class="b-main tilt" href="#plans">
@@ -193,7 +193,7 @@ $faces = array_slice(array_values(array_filter($specs_all, function ($x) { retur
 	<div class="wrap">
 		<?php mzt_head('جعبه ابزار رایگان', 'ابزارهایی که هر روز لازمت می‌شه', 'بدون ثبت‌نام استفاده کن؛ برای ذخیره نتیجه، عضو شو.', mzt_app('tools'), 'همه ابزارها'); ?>
 		<?php $countdown = mzt_countdown(); if ($countdown) : ?><div style="margin-bottom:18px"><?php echo $countdown; // phpcs:ignore ?></div><?php endif; ?>
-		<div class="grid grid-4 stagger">
+		<div class="grid grid-4 stagger m-4">
 			<a class="card tile tilt" href="<?php echo esc_url(home_url('/self-check/')); ?>">
 				<span class="ico amber"><?php echo mzt_icon('check'); // phpcs:ignore ?></span>
 				<span><h3>عارضه‌یابی تحصیلی</h3><p>۲ دقیقه؛ ببین مشکل درس خوندنت کجاست (+ گوشی و تمرکز).</p></span>
@@ -285,7 +285,7 @@ if ($ranks || $rank_videos) : ?>
 <section class="section" style="padding-top:0">
 	<div class="wrap">
 		<?php mzt_head('مجله آموزشی', 'جدیدترین مطالب', 'روش مطالعه · برنامه‌ریزی · تمرکز · کنکور', get_permalink(get_option('page_for_posts')) ?: home_url('/?post_type=post')); ?>
-		<div class="grid grid-4">
+		<div class="grid grid-4 m-3">
 			<?php foreach ($posts as $p) : ?>
 				<a class="card media-card tilt" href="<?php echo esc_url(get_permalink($p)); ?>">
 					<div class="thumb"><?php echo get_the_post_thumbnail($p, 'mz-article', array('loading' => 'lazy', 'alt' => '')); // phpcs:ignore ?></div>

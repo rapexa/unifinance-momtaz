@@ -104,9 +104,11 @@ type CrmLink struct {
 	Active        bool       `gorm:"not null;default:true" json:"active"`
 	Clicks        int64      `gorm:"not null;default:0" json:"clicks"`
 	LastClickAt   *time.Time `json:"last_click_at"`
-	CreatedBy     *uint      `gorm:"index" json:"created_by"`
-	CreatedAt     time.Time  `json:"created_at"`
-	UpdatedAt     time.Time  `json:"-"`
+	// Downloads counts presses on an app download button on the site's app landing page.
+	Downloads int64     `gorm:"not null;default:0" json:"downloads"`
+	CreatedBy *uint     `gorm:"index" json:"created_by"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"-"`
 }
 
 const (

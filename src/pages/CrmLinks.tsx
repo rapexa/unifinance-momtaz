@@ -170,6 +170,7 @@ function LinkCard({ l, meta, onEdit, onDelete }: { l: CrmLink; meta: CrmMeta; on
   const agent = meta.agents.find((a) => a.id === l.assignee_id);
   const stats: [string, string, string][] = [
     ["کلیک", fa(l.clicks), ""],
+    ...(l.purpose === "app" || l.downloads ? [["دانلود اپ", fa(l.downloads ?? 0), l.clicks ? `${pct(l.downloads ?? 0, l.clicks)} کلیک‌ها` : ""] as [string, string, string]] : []),
     ["پرونده", fa(l.leads), l.clicks ? `${pct(l.leads, l.clicks)} کلیک‌ها` : ""],
     ["خرید", fa(l.won), l.leads ? `${pct(l.won, l.leads)} پرونده‌ها` : ""],
     ["فروش", short(l.won_toman), l.won_toman ? "تومان" : ""],
@@ -198,7 +199,7 @@ function LinkCard({ l, meta, onEdit, onDelete }: { l: CrmLink; meta: CrmMeta; on
         <Button size="sm" variant="ghost" aria-label="دانلود QR" onClick={() => downloadQr(l)}><QrCode className="h-4 w-4" /></Button>
         <Button size="sm" onClick={() => copy(l.url)}><Copy className="mr-1 h-3.5 w-3.5" />کپی</Button>
       </div>
-      <div className="grid grid-cols-4 gap-2 text-center">
+      <div className={cn("grid gap-2 text-center", stats.length > 4 ? "grid-cols-5" : "grid-cols-4")}>
         {stats.map(([k, v, sub]) => (
           <div key={k} className="rounded-lg border p-2">
             <p className="text-[11px] text-muted-foreground">{k}</p>

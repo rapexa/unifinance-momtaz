@@ -154,6 +154,7 @@ func main() {
 	// Website (WordPress) → sales CRM, authenticated with the site key in X-CRM-Key.
 	api.POST("/public/crm/leads", crmHandler.Intake)
 	api.POST("/public/crm/links/:code/click", crmHandler.LinkClick)
+	api.POST("/public/crm/links/:code/download", crmHandler.LinkDownload)
 	api.POST("/public/crm/webinar-reminder", crmHandler.WebinarReminder)
 
 	// Public auth routes

@@ -154,6 +154,7 @@ export interface CrmLink {
   referrer_phone: string;
   active: boolean;
   clicks: number;
+  downloads?: number;
   last_click_at: string | null;
   created_at: string;
   url: string;

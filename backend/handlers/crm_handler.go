@@ -396,6 +396,19 @@ func (h *CrmHandler) LinkClick(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": ok, "url": to})
 }
 
+// LinkDownload handles POST /public/crm/links/:code/download from the website's app landing page.
+func (h *CrmHandler) LinkDownload(c *gin.Context) {
+	if !h.svc.CheckAPIKey(c.Request.Context(), c.GetHeader("X-CRM-Key")) {
+		crmFail(c, services.ErrCrmBadKey)
+		return
+	}
+	var in struct {
+		UA string `json:"ua"`
+	}
+	_ = c.ShouldBindJSON(&in)
+	c.JSON(http.StatusOK, gin.H{"ok": h.svc.Download(c.Request.Context(), c.Param("code"), in.UA)})
+}
+
 // WebinarReminder handles POST /public/crm/webinar-reminder from the website's cron, shortly before a
 // webinar starts: it texts that webinar's registrants once.
 func (h *CrmHandler) WebinarReminder(c *gin.Context) {

@@ -1,7 +1,7 @@
 /*
 Theme Name: ممتازی‌شو
 Description: قالب اختصاصی ممتازی‌شو — موبایل‌محور، متصل به اپ مشاوره و قیف فروش سیستم مالی. با افزونه «ممتازی‌شو CRM» کار می‌کند.
-Version: 1.4.0
+Version: 1.5.0
 Requires PHP: 7.4
 Text Domain: momtazisho
 */
@@ -529,3 +529,20 @@ html, body { overflow-x: clip; }
 .countdown .cd-row div { min-width: 84px; padding: 12px 10px; border-radius: 14px; background: var(--brand-soft); display: grid; }
 .countdown .cd-row b { font-size: 2rem; line-height: 1.2; color: var(--brand-deep); font-variant-numeric: tabular-nums; }
 .countdown .cd-row small { color: var(--muted, #64748b); }
+
+/* Phones and small tablets: a calm hero (text and form first, one clean photo) and a shorter page. */
+@media (max-width: 959px) {
+  .hero-links, .hero .glass, .hero .orb, .hero .gyro, .hero .marquee, .hero .aurora { display: none !important; }
+  .hero-copy { text-align: center; }
+  .hero-copy .pill, .hero .team-row { margin-inline: auto; justify-content: center; }
+  .hero .team-row { width: fit-content; }
+  .founder { min-height: 0; margin-top: 8px; }
+  .founder .ring { animation: none; width: min(78%, 380px); bottom: -14%; }
+  .founder img { width: min(86%, 420px); }
+  .founder-name { bottom: 12px; font-size: .84rem; }
+}
+@media (max-width: 767px) {
+  .m-hide { display: none !important; }
+  .m-4 > :nth-child(n+5), .m-3 > :nth-child(n+4) { display: none; }
+  .section { padding-block: 44px; }
+}

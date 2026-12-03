@@ -2,7 +2,7 @@
 /**
  * Plugin Name: ممتازی‌شو CRM
  * Description: فرم «دریافت مشاوره»، پاپ‌آپ شماره‌گیری و ارسال خریدهای ووکامرس به قیف فروش سیستم مالی ممتازی‌شو.
- * Version: 1.4.0
+ * Version: 1.5.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Momtazisho
@@ -13,7 +13,7 @@ if (!defined('ABSPATH')) {
 	exit;
 }
 
-define('MZCRM_VERSION', '1.4.0');
+define('MZCRM_VERSION', '1.5.0');
 define('MZCRM_FILE', __FILE__);
 define('MZCRM_DIR', plugin_dir_path(__FILE__));
 define('MZCRM_URL', plugin_dir_url(__FILE__));
@@ -26,6 +26,7 @@ require_once MZCRM_DIR . 'includes/front.php';
 require_once MZCRM_DIR . 'includes/woocommerce.php';
 require_once MZCRM_DIR . 'includes/app.php';
 require_once MZCRM_DIR . 'includes/content.php';
+require_once MZCRM_DIR . 'includes/landing.php';
 
 register_activation_hook(__FILE__, 'mzcrm_activate');
 register_deactivation_hook(__FILE__, 'mzcrm_deactivate');
