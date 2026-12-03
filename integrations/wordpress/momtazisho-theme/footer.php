@@ -17,7 +17,8 @@
 					<li><a href="<?php echo esc_url(mzt_consult_url()); ?>">دریافت مشاوره</a></li>
 					<li><a href="<?php echo esc_url(home_url('/#plans')); ?>">طرح‌های مشاوره</a></li>
 					<li><a href="<?php echo esc_url(mzt_app('specialists')); ?>">مشاوره تلفنی با متخصص</a></li>
-					<li><a href="<?php echo esc_url(mzt_app('courses')); ?>">دوره‌های آموزشی</a></li>
+					<li><a href="<?php echo esc_url(home_url('/courses/')); ?>">دوره‌های آموزشی</a></li>
+					<li><a href="<?php echo esc_url(home_url('/parents/')); ?>">باشگاه والدین</a></li>
 				</ul>
 			</div>
 			<div>

@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, ChevronDown, Settings, LogOut, CalendarDays } from "lucide-react";
+import { AlarmClock, Bell, ChevronDown, Settings, LogOut, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -13,6 +13,7 @@ import {
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { getUploadsBase, getCurrentFiscalYear } from "@/api/settingsApi";
 import { listReminderLogs } from "@/api/remindersApi";
+import { crmApi } from "@/api/crmApi";
 
 const ROLE_LABELS: Record<string, string> = {
   general_manager: "مدیرکل",
@@ -35,6 +36,16 @@ interface AppHeaderProps {
 export function AppHeader({ title, subtitle }: AppHeaderProps) {
   const navigate = useNavigate();
   const { profile, isLoading, isError, logout } = useCurrentUser();
+  // Sales follow-ups waiting now (own and unassigned for an agent, all for a manager).
+  const canCrm = !!profile && (profile.permissions === undefined || profile.permissions.includes("CRM"));
+  const { data: due } = useQuery({
+    queryKey: ["crm-due-count"],
+    queryFn: crmApi.dueCount,
+    enabled: canCrm,
+    refetchInterval: 120000,
+    retry: false,
+  });
+  const dueCount = due?.count ?? 0;
   const { data: notificationCount = 0 } = useQuery({
     queryKey: ["reminder-logs-pending-count"],
     queryFn: async () => {
@@ -79,6 +90,13 @@ export function AppHeader({ title, subtitle }: AppHeaderProps) {
               {currentFY.name}
             </Badge>
           </Link>
+        )}
+        {dueCount > 0 && (
+          <Button variant="outline" size="sm" className="gap-1.5 border-rose-300 text-rose-700 dark:text-rose-300" onClick={() => navigate("/crm?due=1")}>
+            <AlarmClock className="h-4 w-4" />
+            <span className="hidden sm:inline">پیگیری امروز</span>
+            <span className="rounded-full bg-rose-500 px-1.5 text-xs text-white">{dueCount > 99 ? "۹۹+" : dueCount.toLocaleString("fa-IR")}</span>
+          </Button>
         )}
         <Button variant="ghost" size="icon" className="relative" onClick={() => navigate("/reminders")}>
           <Bell className="h-5 w-5" />

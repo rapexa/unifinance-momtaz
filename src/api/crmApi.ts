@@ -25,6 +25,8 @@ export interface CrmAgent {
 export interface CrmSettings {
   auto_assign: number[];
   sms_body_id: number;
+  noanswer_body_id: number;
+  digest_body_id: number;
 }
 
 export interface CrmMeta {
@@ -194,6 +196,9 @@ export const crmApi = {
   remove: (id: number) => call<void>(`/crm/contacts/${id}`, { method: "DELETE" }, "حذف ناموفق بود"),
   note: (id: number, kind: "NOTE" | "CALL", text: string) =>
     call<CrmActivity>(`/crm/contacts/${id}/notes`, json("POST", { kind, text }), "ثبت یادداشت ناموفق بود"),
+  noAnswer: (id: number) =>
+    call<{ attempts: number; next_follow_up_at: string; sms_sent: boolean; sms_enabled: boolean }>(`/crm/contacts/${id}/no-answer`, { method: "POST" }, "ثبت ناموفق بود"),
+  dueCount: () => call<{ count: number }>("/crm/due-count"),
   report: (days: number) => call<CrmReport>(`/crm/reports?days=${days}`),
   createStage: (p: { name: string; kind: StageKind; color: string }) => call<CrmStage>("/crm/stages", json("POST", p)),
   updateStage: (id: number, p: { name: string; kind: StageKind; color: string }) => call<CrmStage>(`/crm/stages/${id}`, json("PUT", p)),

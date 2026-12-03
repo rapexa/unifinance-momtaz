@@ -63,3 +63,6 @@ body.mzcrm-landing-body { margin: 0; background: linear-gradient(180deg, color-m
 .mzcrm-form button.mzcrm-btn { background: var(--mzcrm-c) !important; color: #fff !important; border: 0 !important; border-radius: 14px !important; box-shadow: none !important; font-family: inherit !important; }
 .mzcrm-pop-card button.mzcrm-later { background: none !important; color: var(--mzcrm-muted) !important; border: 0 !important; box-shadow: none !important; }
 .mzcrm-pop-card button.mzcrm-x { background: #f1f4f6 !important; color: var(--mzcrm-muted) !important; border: 0 !important; padding: 0 !important; }
+
+.mzcrm-banner { margin: 0 0 16px; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 30px rgba(15, 42, 92, .12); }
+.mzcrm-banner img { display: block; width: 100%; height: auto; }

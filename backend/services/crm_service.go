@@ -90,8 +90,10 @@ func (s *CrmService) CheckAPIKey(ctx context.Context, key string) bool {
 }
 
 type CrmSettings struct {
-	AutoAssign []uint `json:"auto_assign"`
-	SmsBodyID  int    `json:"sms_body_id"`
+	AutoAssign     []uint `json:"auto_assign"`
+	SmsBodyID      int    `json:"sms_body_id"`
+	NoAnswerBodyID int    `json:"noanswer_body_id"`
+	DigestBodyID   int    `json:"digest_body_id"`
 }
 
 func (s *CrmService) Settings(ctx context.Context) CrmSettings {
@@ -102,6 +104,8 @@ func (s *CrmService) Settings(ctx context.Context) CrmSettings {
 		}
 	}
 	out.SmsBodyID, _ = strconv.Atoi(s.setting(ctx, models.AppSettingCrmSmsBodyID))
+	out.NoAnswerBodyID, _ = strconv.Atoi(s.setting(ctx, models.AppSettingCrmNoAnswerBodyID))
+	out.DigestBodyID, _ = strconv.Atoi(s.setting(ctx, models.AppSettingCrmDigestBodyID))
 	return out
 }
 
@@ -118,10 +122,19 @@ func (s *CrmService) SaveSettings(ctx context.Context, in CrmSettings) error {
 	if err := s.setSetting(ctx, models.AppSettingCrmAutoAssign, strings.Join(ids, ",")); err != nil {
 		return err
 	}
-	if in.SmsBodyID < 0 {
-		in.SmsBodyID = 0
+	for key, v := range map[string]int{
+		models.AppSettingCrmSmsBodyID:      in.SmsBodyID,
+		models.AppSettingCrmNoAnswerBodyID: in.NoAnswerBodyID,
+		models.AppSettingCrmDigestBodyID:   in.DigestBodyID,
+	} {
+		if v < 0 {
+			v = 0
+		}
+		if err := s.setSetting(ctx, key, strconv.Itoa(v)); err != nil {
+			return err
+		}
 	}
-	return s.setSetting(ctx, models.AppSettingCrmSmsBodyID, strconv.Itoa(in.SmsBodyID))
+	return nil
 }
 
 // nextAssignee hands new contacts to the configured agents in turn.
@@ -392,7 +405,8 @@ func (s *CrmService) Submit(ctx context.Context, in Intake) (*models.CrmContact,
 			}
 			c = models.CrmContact{Phone: phone, Source: src, Campaign: clip(in.Campaign, 120), Form: form,
 				LandingURL: clip(in.LandingURL, 255), Referrer: clip(in.Referrer, 255),
-				StageID: first.ID, ReachedPos: first.Position, StageChangedAt: now, Requests: 0, LastRequestAt: now}
+				StageID: first.ID, ReachedPos: first.Position, StageChangedAt: now, Requests: 0, LastRequestAt: now,
+				NextFollowUpAt: &now} // a new request waits for its first call
 			if link != nil {
 				if strings.TrimSpace(in.Source) == "" && link.Source != "" {
 					c.Source = link.Source
@@ -473,6 +487,7 @@ func (s *CrmService) Submit(ctx context.Context, in Intake) (*models.CrmContact,
 			if st, err := s.stage(tx, c.StageID); err == nil && st.Kind == models.CrmStageLost {
 				if first, err := s.firstStage(tx, models.CrmStageOpen); err == nil {
 					c.StageID, c.StageChangedAt, c.LostReasonID = first.ID, now, nil
+					c.NextFollowUpAt = &now
 					text += "\n(از «" + st.Name + "» به «" + first.Name + "» برگشت)"
 				}
 			}
@@ -831,11 +846,21 @@ func (s *CrmService) AddNote(ctx context.Context, id uint, kind, text string, us
 	if kind != "CALL" {
 		kind = "NOTE"
 	}
-	if _, _, err := s.Get(ctx, id, scope); err != nil {
+	c, _, err := s.Get(ctx, id, scope)
+	if err != nil {
 		return nil, err
 	}
-	a := models.CrmActivity{ContactID: id, UserID: userID, Kind: kind, Text: text, CreatedAt: s.now()}
-	return &a, s.db.WithContext(ctx).Create(&a).Error
+	now := s.now()
+	a := models.CrmActivity{ContactID: id, UserID: userID, Kind: kind, Text: text, CreatedAt: now}
+	return &a, s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// A logged call settles the follow-up that was due; the agent sets the next one if needed.
+		if kind == "CALL" && c.NextFollowUpAt != nil && !c.NextFollowUpAt.After(now) {
+			if err := tx.Model(&models.CrmContact{}).Where("id = ?", id).Update("next_follow_up_at", nil).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Create(&a).Error
+	})
 }
 
 func (s *CrmService) Delete(ctx context.Context, id uint) error {

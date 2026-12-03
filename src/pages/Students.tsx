@@ -828,12 +828,22 @@ const Students = () => {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isCreateSchoolOpen, setIsCreateSchoolOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
-  // Dashboard quick action «ثبت دانش‌آموز» links here with ?new=1.
+  // Dashboard quick action «ثبت دانش‌آموز» links here with ?new=1; the sales funnel adds the
+  // contact's details (phone, name, school, parent_phone) so the form opens filled in.
   useEffect(() => {
     if (searchParams.get("new") === "1") {
+      const name = (searchParams.get("name") ?? "").trim();
+      if (name) {
+        const i = name.indexOf(" ");
+        setFirstName(i > 0 ? name.slice(0, i) : name);
+        setLastName(i > 0 ? name.slice(i + 1) : "");
+      }
+      if (searchParams.get("phone")) setPhone(searchParams.get("phone") ?? "");
+      if (searchParams.get("school")) setSchoolName(searchParams.get("school") ?? "");
+      if (searchParams.get("parent_phone")) setFatherPhone(searchParams.get("parent_phone") ?? "");
       setIsCreateOpen(true);
       const next = new URLSearchParams(searchParams);
-      next.delete("new");
+      ["new", "name", "phone", "school", "parent_phone"].forEach((k) => next.delete(k));
       setSearchParams(next, { replace: true });
     }
   }, [searchParams, setSearchParams]);

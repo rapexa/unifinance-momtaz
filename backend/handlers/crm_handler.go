@@ -448,3 +448,22 @@ func (h *CrmHandler) DeleteLink(c *gin.Context) {
 	}
 	c.Status(http.StatusNoContent)
 }
+
+// NoAnswer handles POST /crm/contacts/:id/no-answer: log an unanswered call and retry tomorrow.
+func (h *CrmHandler) NoAnswer(c *gin.Context) {
+	id, ok := idParamCrm(c)
+	if !ok {
+		return
+	}
+	out, err := h.svc.NoAnswer(c.Request.Context(), id, currentUser(c), middleware.DataScopeUserID(c))
+	if err != nil {
+		crmFail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+// DueCount handles GET /crm/due-count for the header badge.
+func (h *CrmHandler) DueCount(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"count": h.svc.DueCount(c.Request.Context(), middleware.DataScopeUserID(c))})
+}

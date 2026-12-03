@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import {
-  AlarmClock, ArrowDown, ArrowUp, ChevronLeft, Copy, KeyRound, MessageSquare, Phone, PhoneCall, Plus, RefreshCw,
-  Search, Trash2, UserRound,
+  AlarmClock, ArrowDown, ArrowUp, ChevronLeft, Copy, KeyRound, MessageSquare, Phone, PhoneCall, PhoneMissed, Plus, RefreshCw,
+  Search, Trash2, UserPlus, UserRound,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Button } from "@/components/ui/button";
@@ -138,6 +139,7 @@ function Board({ meta, list, onOpen, onMove }: {
 
 function ContactSheet({ id, meta, onClose }: { id: number | null; meta: CrmMeta; onClose: () => void }) {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const q = useQuery({ queryKey: ["crm-contact", id], queryFn: () => crmApi.contact(id!), enabled: !!id });
   const [f, setF] = useState<CrmContact | null>(null);
   const [note, setNote] = useState("");
@@ -146,6 +148,14 @@ function ContactSheet({ id, meta, onClose }: { id: number | null; meta: CrmMeta;
   const save = useMutation({ mutationFn: (p: ContactPatch) => crmApi.update(id!, p), onSuccess: () => { refresh(); toast({ title: "ذخیره شد" }); }, onError });
   const quick = useMutation({ mutationFn: (p: ContactPatch) => crmApi.update(id!, p), onSuccess: refresh, onError });
   const addNote = useMutation({ mutationFn: (kind: "NOTE" | "CALL") => crmApi.note(id!, kind, note), onSuccess: () => { setNote(""); refresh(); }, onError });
+  const noAnswer = useMutation({
+    mutationFn: () => crmApi.noAnswer(id!),
+    onSuccess: (r) => {
+      refresh();
+      toast({ title: `تماس بی‌پاسخ (بار ${fa(r.attempts)}) ثبت شد`, description: `فردا صبح دوباره در «پیگیری امروز» می‌آید${r.sms_sent ? "؛ پیامک «تماس گرفتیم» هم رفت." : "."}` });
+    },
+    onError,
+  });
   const remove = useMutation({ mutationFn: () => crmApi.remove(id!), onSuccess: () => { refresh(); onClose(); toast({ title: "پرونده حذف شد" }); }, onError });
   const stage = meta.stages.find((s) => s.id === f?.stage_id);
   const set = <K extends keyof CrmContact>(k: K, v: CrmContact[K]) => setF((x) => (x ? { ...x, [k]: v } : x));
@@ -173,6 +183,17 @@ function ContactSheet({ id, meta, onClose }: { id: number | null; meta: CrmMeta;
                 <Button variant="outline" size="sm" onClick={() => { navigator.clipboard?.writeText(f.phone); toast({ title: "شماره کپی شد" }); }}>
                   <Copy className="ml-1 h-3.5 w-3.5" />کپی
                 </Button>
+                {q.data && !q.data.contact.student && (
+                  <Button variant="outline" size="sm" onClick={() => {
+                    const p = new URLSearchParams({ new: "1", phone: f.phone });
+                    if (f.name) p.set("name", f.name);
+                    if (f.school) p.set("school", f.school);
+                    if (f.parent_phone) p.set("parent_phone", f.parent_phone);
+                    navigate(`/students?${p}`);
+                  }}>
+                    <UserPlus className="ml-1 h-3.5 w-3.5" />ثبت به‌عنوان دانش‌آموز
+                  </Button>
+                )}
                 {q.data?.contact.student && (
                   <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">
                     دانش‌آموز ثبت‌شده: {q.data.contact.student.name}
@@ -211,7 +232,9 @@ function ContactSheet({ id, meta, onClose }: { id: number | null; meta: CrmMeta;
               <div className="flex gap-2">
                 <Button size="sm" disabled={!note.trim() || addNote.isPending} onClick={() => addNote.mutate("CALL")}><PhoneCall className="ml-1 h-4 w-4" />ثبت تماس</Button>
                 <Button size="sm" variant="outline" disabled={!note.trim() || addNote.isPending} onClick={() => addNote.mutate("NOTE")}><MessageSquare className="ml-1 h-4 w-4" />یادداشت</Button>
+                <Button size="sm" variant="outline" className="mr-auto" disabled={noAnswer.isPending} onClick={() => noAnswer.mutate()}><PhoneMissed className="ml-1 h-4 w-4" />جواب نداد</Button>
               </div>
+              <p className="text-[11px] text-muted-foreground">«ثبت تماس» پیگیری امروز را می‌بندد؛ «جواب نداد» پرونده را برای فردا صبح دوباره در صف می‌گذارد.</p>
             </div>
 
             <details className="group rounded-2xl border p-3" open={!f.name}>
@@ -420,10 +443,12 @@ function SettingsTab({ meta }: { meta: CrmMeta }) {
   const [newReason, setNewReason] = useState("");
   const [assign, setAssign] = useState<number[]>(meta.settings?.auto_assign ?? []);
   const [sms, setSms] = useState(String(meta.settings?.sms_body_id || ""));
+  const [noAns, setNoAns] = useState(String(meta.settings?.noanswer_body_id || ""));
+  const [digest, setDigest] = useState(String(meta.settings?.digest_body_id || ""));
   const addStage = useMutation({ mutationFn: () => crmApi.createStage({ name: newStage, kind: "OPEN", color: "teal" }), onSuccess: () => { setNewStage(""); done(); }, onError });
   const reorder = useMutation({ mutationFn: crmApi.reorderStages, onSuccess: done, onError });
   const reason = useMutation({ mutationFn: (a: { id: number | null; name: string; active: boolean }) => crmApi.saveLostReason(a.id, a), onSuccess: () => { setNewReason(""); done(); }, onError });
-  const saveSettings = useMutation({ mutationFn: () => crmApi.saveSettings({ auto_assign: assign, sms_body_id: Number(sms) || 0 }), onSuccess: () => { done(); toast({ title: "ذخیره شد" }); }, onError });
+  const saveSettings = useMutation({ mutationFn: () => crmApi.saveSettings({ auto_assign: assign, sms_body_id: Number(sms) || 0, noanswer_body_id: Number(noAns) || 0, digest_body_id: Number(digest) || 0 }), onSuccess: () => { done(); toast({ title: "ذخیره شد" }); }, onError });
   const rotate = useMutation({ mutationFn: crmApi.rotateKey, onSuccess: () => { done(); toast({ title: "کلید تازه ساخته شد", description: "کلید جدید را در افزونه وردپرس هم عوض کنید." }); }, onError });
   const move = (i: number, d: -1 | 1) => {
     const ids = meta.stages.map((s) => s.id);
@@ -475,6 +500,16 @@ function SettingsTab({ meta }: { meta: CrmMeta }) {
           <Input dir="ltr" inputMode="numeric" value={sms} onChange={(e) => setSms(e.target.value.replace(/[^\d]/g, ""))} placeholder="مثلاً 345788" />
           <p className="text-xs text-muted-foreground">اگر پر باشد، به هر شماره تازه همین الگو فرستاده می‌شود. خالی = پیامک نمی‌رود.</p>
         </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">کد الگوی پیامک «تماس گرفتیم» (اختیاری)</Label>
+          <Input dir="ltr" inputMode="numeric" value={noAns} onChange={(e) => setNoAns(e.target.value.replace(/[^\d]/g, ""))} placeholder="بدون متغیر" />
+          <p className="text-xs text-muted-foreground">بعد از اولین «جواب نداد» به خود متقاضی فرستاده می‌شود؛ مثلاً «از ممتازی‌شو تماس گرفتیم؛ فردا دوباره تماس می‌گیریم.»</p>
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">کد الگوی پیامک صبحگاهی کارشناس (اختیاری)</Label>
+          <Input dir="ltr" inputMode="numeric" value={digest} onChange={(e) => setDigest(e.target.value.replace(/[^\d]/g, ""))} placeholder="یک متغیر: تعداد" />
+          <p className="text-xs text-muted-foreground">هر روز ساعت ۹ صبح به هر کارشناسی که پیگیری عقب‌افتاده دارد فرستاده می‌شود؛ مثلاً «امروز {0} پیگیری در قیف فروش داری.» شماره کارشناس از «کاربران» خوانده می‌شود.</p>
+        </div>
         <Button onClick={() => saveSettings.mutate()} disabled={saveSettings.isPending}>ذخیره</Button>
       </section>
 
@@ -500,7 +535,7 @@ const Crm = () => {
   const meta = useQuery({ queryKey: ["crm-meta"], queryFn: crmApi.meta });
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
-  const [due, setDue] = useState(false);
+  const [due, setDue] = useState(() => new URLSearchParams(window.location.search).get("due") === "1");
   const [mine, setMine] = useState(false);
   const [source, setSource] = useState("");
   const [open, setOpen] = useState<number | null>(null);

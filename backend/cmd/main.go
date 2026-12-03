@@ -99,7 +99,8 @@ func main() {
 	expenseHandler := handlers.NewExpenseHandler(expenseService)
 	licenseHandler := handlers.NewLicenseHandler(licenseService)
 	leadHandler := handlers.NewLeadHandler(services.NewLeadService(db, melipayamakService, cfg.SaaS.NotifyPhone), cfg)
-	crmHandler := handlers.NewCrmHandler(services.NewCrmService(db, melipayamakService))
+	crmService := services.NewCrmService(db, melipayamakService)
+	crmHandler := handlers.NewCrmHandler(crmService)
 	paymentGatewayHandler := handlers.NewPaymentGatewayHandler(paymentService, zarinpalService, db, cfg.FrontendURL)
 
 	// Gin engine (custom recovery logs panics in Persian-friendly JSON)
@@ -317,6 +318,8 @@ func main() {
 		crm.PATCH("/contacts/:id", crmHandler.Update)
 		crm.DELETE("/contacts/:id", crmHandler.Delete)
 		crm.POST("/contacts/:id/notes", crmHandler.AddNote)
+		crm.POST("/contacts/:id/no-answer", crmHandler.NoAnswer)
+		crm.GET("/due-count", crmHandler.DueCount)
 		crm.GET("/reports", crmHandler.Report)
 		crm.POST("/stages", crmHandler.CreateStage)
 		crm.PUT("/stages/order", crmHandler.ReorderStages)
@@ -465,6 +468,9 @@ func main() {
 			}
 			if _, err := reminderService.RunNow(ctx); err != nil {
 				log.Printf("reminder scheduler run failed: %v", err)
+			}
+			if n := crmService.RunDigest(ctx); n > 0 {
+				log.Printf("crm: morning follow-up sms sent to %d agent(s)", n)
 			}
 		}
 		runOverdueAndReminders()

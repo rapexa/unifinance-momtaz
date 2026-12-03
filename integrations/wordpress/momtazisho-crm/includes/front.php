@@ -76,6 +76,10 @@ function mzcrm_rest_lead(WP_REST_Request $req) {
 		'message'     => isset($p['message']) ? mb_substr(sanitize_textarea_field((string) $p['message']), 0, 1000) : '',
 		'visitor_ip'  => $ip,
 	);
+	$when = mzcrm_pick(isset($p['calltime']) ? $p['calltime'] : '', mzcrm_call_times());
+	if ($when) {
+		$payload['message'] = trim('زمان مناسب تماس: ' . $when . "\n" . $payload['message']);
+	}
 	$msg = mzcrm_opt('thanks');
 	$webinar = isset($p['webinar']) ? (int) $p['webinar'] : 0;
 	if ($webinar && get_post_type($webinar) === 'mz_webinar') {
@@ -142,6 +146,7 @@ function mzcrm_form_html(array $a) {
 		'fields'  => 'grade,field,province',
 		'compact' => false,
 		'webinar' => 0,
+		'audience' => '', // fixed audience (STUDENT/PARENT) for pages meant for one group
 	));
 	$fields = array_filter(array_map('trim', explode(',', $a['fields'])));
 	$pid = 'mzcrm-phone-' . wp_rand(1000, 9999);
@@ -169,11 +174,17 @@ function mzcrm_form_html(array $a) {
 	if (in_array('message', $fields, true)) {
 		$h .= '<label class="mzcrm-field"><span>نظر یا پیشنهادت</span><textarea name="message" rows="4" maxlength="1000"></textarea></label>';
 	}
+	if (in_array('calltime', $fields, true)) {
+		$h .= mzcrm_select('calltime', 'بهترین زمان تماس', mzcrm_call_times());
+	}
 	if (in_array('audience', $fields, true)) {
 		$h .= '<div class="mzcrm-seg" role="radiogroup" aria-label="ثبت‌کننده"><label><input type="radio" name="audience" value="STUDENT" checked> دانش‌آموزم</label><label><input type="radio" name="audience" value="PARENT"> والد دانش‌آموزم</label></div>';
 	}
 	if (in_array('consent', $fields, true)) {
 		$h .= '<label class="mzcrm-check"><input type="checkbox" name="consent" value="1" checked> مایلم مطالب آموزشی و اطلاع‌رسانی‌های ممتازی‌شو را دریافت کنم.</label>';
+	}
+	if (in_array($a['audience'], array('STUDENT', 'PARENT'), true) && !in_array('audience', $fields, true)) {
+		$h .= '<input type="hidden" name="audience" value="' . esc_attr($a['audience']) . '">';
 	}
 	if (!empty($a['webinar'])) {
 		$h .= '<input type="hidden" name="webinar" value="' . (int) $a['webinar'] . '">';
@@ -326,4 +337,8 @@ function mzcrm_go_resolve($code) {
 	}
 	$known = get_transient($cache);
 	return $known ? $known : home_url('/moshavere/?lk=' . rawurlencode($code));
+}
+
+function mzcrm_call_times() {
+	return array('صبح (۹ تا ۱۲)', 'ظهر (۱۲ تا ۱۶)', 'عصر (۱۶ تا ۱۹)', 'شب (۱۹ تا ۲۱)');
 }

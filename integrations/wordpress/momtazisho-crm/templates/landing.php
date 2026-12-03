@@ -43,7 +43,20 @@ $labels = array('instagram' => 'اینستاگرام', 'telegram' => 'تلگرا
 				$preset['button'] ? ' button="' . esc_attr($preset['button']) . '"' : ''
 			));
 		} else {
-			echo do_shortcode('[momtazisho_lead_form form="' . esc_attr(get_the_title()) . '" fields="grade,field,province,audience"]');
+			// A campaign page (any page with this template other than the main /moshavere) speaks with its
+			// own voice: its title is the headline, its excerpt the line under it, its featured image the banner.
+			$campaign = get_post_field('post_name') !== 'moshavere';
+			if ($campaign && has_post_thumbnail()) {
+				echo '<figure class="mzcrm-banner">' . get_the_post_thumbnail(null, 'large', array('alt' => '', 'fetchpriority' => 'high')) . '</figure>'; // phpcs:ignore
+			}
+			$attrs = 'form="' . esc_attr(get_the_title()) . '" fields="grade,field,province,calltime,audience"';
+			if ($campaign) {
+				$attrs .= ' title="' . esc_attr(get_the_title()) . '"';
+				if (has_excerpt()) {
+					$attrs .= ' text="' . esc_attr(get_the_excerpt()) . '"';
+				}
+			}
+			echo do_shortcode('[momtazisho_lead_form ' . $attrs . ']');
 		}
 		$content = trim(get_the_content());
 		if ($content !== '' && strpos($content, '[momtazisho_lead_form') === false) :

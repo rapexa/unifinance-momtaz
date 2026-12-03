@@ -8,7 +8,7 @@ if (!defined('ABSPATH')) {
 	exit;
 }
 
-define('MZT_VER', '1.2.2');
+define('MZT_VER', '1.3.0');
 
 add_action('after_setup_theme', function () {
 	add_theme_support('title-tag');
@@ -213,7 +213,7 @@ add_action('wp_enqueue_scripts', function () {
 }, 100);
 
 function mzt_default_menu() {
-	$m = array('مشاوره' => home_url('/#plans'), 'دوره‌ها' => mzt_app('courses'), 'آزمون‌ها' => home_url('/#tests'), 'ابزارها' => home_url('/#tools'));
+	$m = array('مشاوره' => home_url('/#plans'), 'دوره‌ها' => home_url('/courses/'), 'آزمون‌ها' => home_url('/#tests'), 'ابزارها' => home_url('/#tools'));
 	if (post_type_exists('mz_rank')) {
 		$m['رتبه‌های برتر'] = get_post_type_archive_link('mz_rank');
 		$m['وبینارها'] = get_post_type_archive_link('mz_webinar');
@@ -230,6 +230,30 @@ add_filter('template_include', function ($template) {
 	}
 	return $template;
 }, 999);
+
+// Our own pages (courses from the app, parents' club) win over any Elementor/Studiare template that an
+// old page with the same address may carry.
+add_filter('template_include', function ($template) {
+	foreach (array('courses', 'parents') as $slug) {
+		if (is_page($slug) && !isset($_GET['elementor-preview'])) { // phpcs:ignore WordPress.Security.NonceVerification
+			return get_template_directory() . '/page-' . $slug . '.php';
+		}
+	}
+	return $template;
+}, 999);
+
+// Create the pages behind /courses and /parents once (also after a zip update of the theme).
+add_action('init', function () {
+	if (get_option('mzt_pages_ver') === '1') {
+		return;
+	}
+	foreach (array('courses' => 'دوره‌های آموزشی', 'parents' => 'باشگاه والدین') as $slug => $title) {
+		if (!get_page_by_path($slug)) {
+			wp_insert_post(array('post_type' => 'page', 'post_status' => 'publish', 'post_name' => $slug, 'post_title' => $title, 'post_content' => ''));
+		}
+	}
+	update_option('mzt_pages_ver', '1');
+}, 30);
 
 // WP Rocket: our motion scripts must run on load, not on the first click.
 add_filter('rocket_delay_js_exclusions', function ($l) { $l[] = 'momtazisho-theme/assets/'; return $l; });

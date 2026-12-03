@@ -217,3 +217,8 @@ function mzcrm_upcoming_webinars($n = 3) {
 		'meta_query'     => array(array('key' => '_mz_date', 'value' => wp_date('Y-m-d\TH:i'), 'compare' => '>=')),
 	));
 }
+
+// Campaign landing pages use the page excerpt as the line under the headline.
+add_action('init', function () {
+	add_post_type_support('page', 'excerpt');
+});

@@ -114,4 +114,9 @@ const (
 	AppSettingCrmAutoAssign = "crm_auto_assign" // comma-separated user ids, assigned in turn
 	AppSettingCrmAssignNext = "crm_assign_next"
 	AppSettingCrmSmsBodyID  = "crm_sms_body_id" // optional Melipayamak pattern sent to a new contact
+	// Optional pattern sent to a contact after an unanswered call ("we called you, we'll call again").
+	AppSettingCrmNoAnswerBodyID = "crm_noanswer_body_id"
+	// Optional pattern sent each morning to every agent with due follow-ups; one variable: the count.
+	AppSettingCrmDigestBodyID = "crm_digest_body_id"
+	AppSettingCrmDigestDay    = "crm_digest_day" // last day (YYYY-MM-DD Tehran) the digest went out
 )

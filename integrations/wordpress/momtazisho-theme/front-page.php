@@ -81,7 +81,7 @@ $faces = array_slice(array_values(array_filter($specs_all, function ($x) { retur
 				<div><h3>مشاوره تحصیلی و روانشناسی</h3><p>یک مشاور و یک روانشناس اختصاصی، برنامه هفتگی و پیگیری تا نتیجه.</p></div>
 				<span class="go">دیدن طرح‌ها <?php echo mzt_icon('arrow'); // phpcs:ignore ?></span>
 			</a>
-			<a class="tilt" href="<?php echo esc_url(mzt_app('courses')); ?>"><span class="ico navy"><?php echo mzt_icon('video'); // phpcs:ignore ?></span><div><h3>دوره‌ها</h3><p>ویدئویی و قدم‌به‌قدم</p></div></a>
+			<a class="tilt" href="<?php echo esc_url(home_url('/courses/')); ?>"><span class="ico navy"><?php echo mzt_icon('video'); // phpcs:ignore ?></span><div><h3>دوره‌ها</h3><p>ویدئویی و قدم‌به‌قدم</p></div></a>
 			<a class="tilt" href="#tests"><span class="ico amber"><?php echo mzt_icon('test'); // phpcs:ignore ?></span><div><h3>آزمون‌ها</h3><p>خودشناسی رایگان + کارنامه</p></div></a>
 			<a class="tilt" href="#tools"><span class="ico rose"><?php echo mzt_icon('tools'); // phpcs:ignore ?></span><div><h3>ابزارها</h3><p>درصد، معدل، لایتنر، تایمر</p></div></a>
 			<a class="tilt" href="<?php echo esc_url(get_post_type_archive_link('mz_rank') ?: mzt_app('videos')); ?>"><span class="ico"><?php echo mzt_icon('star'); // phpcs:ignore ?></span><div><h3>رتبه‌های برتر</h3><p>تجربه و روش مطالعه</p></div></a>

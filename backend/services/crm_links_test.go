@@ -2,6 +2,7 @@ package services
 
 import (
 	"testing"
+	"time"
 
 	"github.com/soheilsshh/unifinance-momtaz/models"
 )
@@ -44,5 +45,14 @@ func TestBotUA(t *testing.T) {
 		if botUA.MatchString(ua) {
 			t.Errorf("person counted as bot: %s", ua)
 		}
+	}
+}
+
+func TestNextMorning(t *testing.T) {
+	// 23:30 Tehran on 1 Dec → 10:00 Tehran on 2 Dec.
+	now := time.Date(2026, 12, 1, 20, 0, 0, 0, time.UTC)
+	got := nextMorning(now).In(tehran)
+	if got.Day() != 2 || got.Hour() != 10 || got.Minute() != 0 {
+		t.Fatalf("got %v", got)
 	}
 }
