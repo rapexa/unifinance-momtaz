@@ -263,6 +263,24 @@ if ($ranks || $rank_videos) : ?>
 </section>
 <?php endif; ?>
 
+<?php
+$videos = ($plugin && post_type_exists('mz_video')) ? get_posts(array('post_type' => 'mz_video', 'posts_per_page' => 8, 'meta_key' => '_mz_featured', 'meta_value' => '1')) : array();
+if (!$videos && $plugin && post_type_exists('mz_video')) {
+	$videos = get_posts(array('post_type' => 'mz_video', 'posts_per_page' => 8));
+}
+if ($videos) : ?>
+<section class="section" style="padding-top:0">
+	<div class="wrap">
+		<?php mzt_head('ویدیوها', 'کوتاه، کاربردی، از زبان ممتاز', 'نکته‌های مطالعه، انگیزه و برنامه‌ریزی.', get_post_type_archive_link('mz_video')); ?>
+		<div class="rail">
+			<?php foreach ($videos as $v) : ?>
+				<a class="card media-card tilt" href="<?php echo esc_url(get_permalink($v)); ?>"><?php echo mzt_video_thumb($v); // phpcs:ignore ?><div class="media-body"><h3><?php echo esc_html(get_the_title($v)); ?></h3></div></a>
+			<?php endforeach; ?>
+		</div>
+	</div>
+</section>
+<?php endif; ?>
+
 <section class="section" style="padding-top:0">
 	<div class="wrap">
 		<div class="card reveal" style="padding:24px;display:grid;gap:18px">

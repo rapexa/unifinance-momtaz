@@ -8,7 +8,7 @@ if (!defined('ABSPATH')) {
 	exit;
 }
 
-define('MZT_VER', '1.6.0');
+define('MZT_VER', '1.7.0');
 
 add_action('after_setup_theme', function () {
 	add_theme_support('title-tag');
@@ -304,11 +304,38 @@ add_action('wp_enqueue_scripts', function () {
 	}
 }, 100);
 
+/** The video archive shows 24 a page and can be narrowed to one student problem (?problem=slug). */
+add_action('pre_get_posts', function ($q) {
+	if (is_admin() || !$q->is_main_query() || !$q->is_post_type_archive('mz_video')) {
+		return;
+	}
+	$q->set('posts_per_page', 24);
+	$p = isset($_GET['problem']) ? sanitize_title(wp_unslash($_GET['problem'])) : ''; // phpcs:ignore
+	if ($p) {
+		$q->set('tax_query', array(array('taxonomy' => 'mz_problem', 'field' => 'slug', 'terms' => $p))); // phpcs:ignore
+	}
+});
+
+/** A video card's picture: its cover, else a frame of the uploaded file, else the plain gradient. */
+function mzt_video_thumb($v) {
+	$url = function_exists('mzcrm_meta') ? (string) mzcrm_meta($v->ID, 'video') : '';
+	$h = '<div class="thumb">';
+	if (has_post_thumbnail($v)) {
+		$h .= get_the_post_thumbnail($v, 'mz-article', array('loading' => 'lazy', 'alt' => ''));
+	} elseif ($url && strpos($url, 'aparat.com') === false) {
+		$h .= '<video muted playsinline preload="metadata" src="' . esc_url($url) . '#t=0.5" aria-hidden="true" tabindex="-1"></video>';
+	}
+	return $h . '<span class="play">' . mzt_icon('play') . '</span></div>';
+}
+
 function mzt_default_menu() {
 	$m = array('مشاوره' => home_url('/#plans'), 'دوره‌ها' => home_url('/courses/'), 'آزمون‌ها' => home_url('/#tests'), 'ابزارها' => home_url('/#tools'));
 	if (post_type_exists('mz_rank')) {
 		$m['رتبه‌های برتر'] = get_post_type_archive_link('mz_rank');
 		$m['وبینارها'] = get_post_type_archive_link('mz_webinar');
+	}
+	if (post_type_exists('mz_video') && wp_count_posts('mz_video')->publish) {
+		$m['ویدیوها'] = get_post_type_archive_link('mz_video');
 	}
 	$blog = get_option('page_for_posts');
 	$m['مجله'] = $blog ? get_permalink($blog) : home_url('/?post_type=post');

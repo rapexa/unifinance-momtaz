@@ -29,6 +29,7 @@
 					<li><a href="<?php echo esc_url(home_url('/#tools')); ?>">ابزارهای درسی</a></li>
 					<li><a href="<?php echo esc_url(get_post_type_archive_link('mz_webinar') ?: home_url('/')); ?>">وبینارها</a></li>
 					<li><a href="<?php echo esc_url(get_post_type_archive_link('mz_rank') ?: home_url('/')); ?>">تجربه رتبه‌های برتر</a></li>
+					<?php if (post_type_exists('mz_video')) : ?><li><a href="<?php echo esc_url(get_post_type_archive_link('mz_video')); ?>">ویدیوها</a></li><?php endif; ?>
 					<li><a href="<?php echo esc_url(get_post_type_archive_link('post') ?: home_url('/blog')); ?>">مجله آموزشی</a></li>
 				</ul>
 			</div>

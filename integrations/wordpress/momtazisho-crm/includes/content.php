@@ -4,6 +4,8 @@
  * - «رتبه‌های برتر» (mz_rank): one page per top student — video, interview, study method per subject, advice.
  * - «صدای دانش‌آموزان» (mz_voice): satisfaction voice notes, grouped by the student's original problem.
  * - «وبینارها» (mz_webinar): date, time, teacher, capacity, join link, recording; sign-up goes to the CRM.
+ * - «ویدیوها» (mz_video): short clips (study tips, motivation, rank interviews) as an mp4 upload or an
+ *   Aparat link, listed at /videos.
  * - taxonomy «مشکل دانش‌آموز» (mz_problem) shared by voices and articles, so an article about falling
  *   scores can show the voice of a student who had the same problem.
  * Kept in the plugin so the data survives any theme change.
@@ -33,7 +35,13 @@ add_action('init', function () {
 		'supports'  => array('title', 'editor', 'thumbnail', 'excerpt'),
 		'rewrite'   => array('slug' => 'webinar', 'with_front' => false),
 	));
-	register_taxonomy('mz_problem', array('post', 'mz_voice', 'mz_rank'), array(
+	register_post_type('mz_video', $common + array(
+		'labels'    => mzcrm_labels('ویدیو', 'ویدیوها'),
+		'menu_icon' => 'dashicons-format-video',
+		'supports'  => array('title', 'editor', 'thumbnail', 'excerpt'),
+		'rewrite'   => array('slug' => 'videos', 'with_front' => false),
+	));
+	register_taxonomy('mz_problem', array('post', 'mz_voice', 'mz_rank', 'mz_video'), array(
 		'labels'            => array('name' => 'مشکل دانش‌آموز', 'singular_name' => 'مشکل', 'add_new_item' => 'افزودن مشکل'),
 		'hierarchical'      => true,
 		'show_in_rest'      => true,
@@ -59,8 +67,25 @@ add_action('init', function () {
 // Seed problem/audience terms and refresh permalinks once per content version (also after a zip update,
 // which does not run the activation hook).
 add_action('init', function () {
-	if (get_option('mzcrm_content_ver') === '2') {
+	if (get_option('mzcrm_content_ver') === '3') {
 		return;
+	}
+	// Momtaz's Telegram and Instagram pages, unless someone already set other addresses.
+	$o = get_option(MZCRM_OPT);
+	if (is_array($o)) {
+		$links = isset($o['links']) && is_array($o['links']) ? $o['links'] : array();
+		$seed = array('instagram' => 'https://www.instagram.com/momtazi_sho', 'telegram' => 'https://t.me/momtazisho');
+		$changed = false;
+		foreach ($seed as $k => $url) {
+			if (empty($links[$k])) {
+				$links[$k] = $url;
+				$changed = true;
+			}
+		}
+		if ($changed) {
+			$o['links'] = $links;
+			update_option(MZCRM_OPT, $o);
+		}
 	}
 	foreach (array('بی‌انگیزگی', 'وابستگی به گوشی', 'افت تراز', 'بی‌نظمی', 'اضطراب آزمون', 'شروع دیرهنگام', 'تمرکز', 'برنامه‌ریزی') as $t) {
 		if (!term_exists($t, 'mz_problem')) {
@@ -73,7 +98,7 @@ add_action('init', function () {
 		}
 	}
 	flush_rewrite_rules(false);
-	update_option('mzcrm_content_ver', '2');
+	update_option('mzcrm_content_ver', '3');
 }, 99);
 
 function mzcrm_labels($one, $many) {
@@ -109,6 +134,10 @@ function mzcrm_fields_for($type) {
 			'consent'  => array('رضایت صاحب ویس برای انتشار گرفته شده', 'check', 'بدون این تیک، ویس نمایش داده نمی‌شود'),
 			'featured' => array('نمایش در صفحه اول', 'check', ''),
 		),
+		'mz_video'   => array(
+			'video'    => array('فایل ویدیو یا لینک آپارات', 'media', 'mp4 یا لینک صفحه ویدیو در آپارات'),
+			'featured' => array('نمایش در صفحه اول', 'check', ''),
+		),
 		'mz_webinar' => array(
 			'date'      => array('تاریخ و ساعت', 'datetime', 'به وقت تهران'),
 			'teacher'   => array('مدرس', 'text', ''),
@@ -132,7 +161,7 @@ function mzcrm_meta($id, $key) {
 }
 
 add_action('add_meta_boxes', function () {
-	foreach (array('mz_rank', 'mz_voice', 'mz_webinar') as $type) {
+	foreach (array('mz_rank', 'mz_voice', 'mz_webinar', 'mz_video') as $type) {
 		add_meta_box('mzcrm_fields', 'اطلاعات', 'mzcrm_meta_box', $type, 'normal', 'high');
 	}
 });
@@ -325,3 +354,14 @@ add_action('pre_get_posts', function ($q) {
 		$q->set('orderby', 'mz_v');
 	}
 });
+
+/** A video as an Aparat embed (for Aparat links) or the browser's own player (for an uploaded file). */
+function mzcrm_video_embed($url, $title = '', $poster = '') {
+	if (!$url) {
+		return '';
+	}
+	if (preg_match('~aparat\.com/v/([A-Za-z0-9]+)~', $url, $m)) {
+		return '<div class="video-frame"><iframe src="https://www.aparat.com/video/video/embed/videohash/' . esc_attr($m[1]) . '/vt/frame" title="' . esc_attr($title) . '" allowfullscreen loading="lazy"></iframe></div>';
+	}
+	return '<div class="video-frame"><video controls preload="metadata" playsinline' . ($poster ? ' poster="' . esc_url($poster) . '"' : '') . ' src="' . esc_url($url) . '"></video></div>';
+}
