@@ -95,7 +95,7 @@ type updateUserRequest struct {
 	IsActive       *bool    `json:"is_active" binding:"omitempty"`
 	OrganizationID *uint    `json:"organization_id" binding:"omitempty"`
 	Password       *string  `json:"password" binding:"omitempty,min=8"` // admin can set user password
-	Permissions    []string `json:"permissions" binding:"omitempty,dive,oneof=DASHBOARD STUDENTS USERS PLANS PAYMENTS PAYROLL REMINDERS REPORTS SETTINGS"`
+	Permissions    []string `json:"permissions" binding:"omitempty,dive,oneof=DASHBOARD STUDENTS USERS PLANS PAYMENTS PAYROLL REMINDERS REPORTS SETTINGS CRM"`
 }
 
 // List handles GET /users

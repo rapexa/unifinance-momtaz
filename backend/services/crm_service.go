@@ -410,6 +410,47 @@ func fill(dst *string, v string, n int) {
 	}
 }
 
+// profileUpdate writes the education details an app user gave into an existing file, replacing older
+// ones, without counting a new request. It reports false when the number has no file yet.
+func (s *CrmService) profileUpdate(ctx context.Context, phone string, in Intake) (*models.CrmContact, bool, error) {
+	var c models.CrmContact
+	found := false
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("phone = ?", phone).First(&c).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		found = true
+		parts := []string{}
+		for _, f := range []struct {
+			dst   *string
+			v     string
+			n     int
+			label string
+		}{{&c.Grade, in.Grade, 30, "پایه"}, {&c.Field, in.Field, 30, "رشته"}, {&c.Province, in.Province, 40, "استان"}, {&c.City, in.City, 60, "شهر"}, {&c.School, in.School, 120, "مدرسه"}} {
+			if v := clip(f.v, f.n); v != "" && v != *f.dst {
+				*f.dst = v
+				parts = append(parts, f.label+": "+v)
+			}
+		}
+		fill(&c.Name, in.Name, 150)
+		if len(parts) == 0 {
+			return nil
+		}
+		if err := tx.Save(&c).Error; err != nil {
+			return err
+		}
+		return tx.Create(&models.CrmActivity{ContactID: c.ID, Kind: "EDIT", Text: "پروفایل اپ: " + strings.Join(parts, "، "), CreatedAt: s.now()}).Error
+	})
+	if err != nil || !found {
+		return nil, false, err
+	}
+	return &c, true, nil
+}
+
 // Submit records a website submission: a new file for a new number, or a new line in the
 // existing file of a known number. It returns the contact and whether it was new.
 func (s *CrmService) Submit(ctx context.Context, in Intake) (*models.CrmContact, bool, error) {
@@ -419,6 +460,13 @@ func (s *CrmService) Submit(ctx context.Context, in Intake) (*models.CrmContact,
 	}
 	if !s.allow(in.VisitorIP) {
 		return nil, false, ErrCrmRateLimited
+	}
+	if in.Event == "profile" {
+		// The app reports grade and field once the student fills in the profile, after sign-up.
+		if c, ok, err := s.profileUpdate(ctx, phone, in); ok || err != nil {
+			return c, false, err
+		}
+		in.Event = "" // no file yet: the sign-up never arrived, so this counts as one
 	}
 	purchase := in.Event == "purchase"
 	src := NormalizeSource(in.Source)

@@ -60,7 +60,7 @@ type createRoleRequest struct {
 	CompensationKind   string   `json:"compensation_kind" binding:"required,oneof=FIXED VARIABLE NET_REVENUE"`
 	FixedCents         *int64   `json:"fixed_cents"`
 	PayrollMonthsCount *int     `json:"payroll_months_count" binding:"omitempty,min=1,max=12"`
-	Permissions        []string `json:"permissions" binding:"omitempty,dive,oneof=DASHBOARD STUDENTS USERS PLANS PAYMENTS PAYROLL REMINDERS REPORTS SETTINGS"`
+	Permissions        []string `json:"permissions" binding:"omitempty,dive,oneof=DASHBOARD STUDENTS USERS PLANS PAYMENTS PAYROLL REMINDERS REPORTS SETTINGS CRM"`
 }
 
 type updateRoleRequest struct {
@@ -70,7 +70,7 @@ type updateRoleRequest struct {
 	CompensationKind   *string  `json:"compensation_kind" binding:"omitempty,oneof=FIXED VARIABLE NET_REVENUE"`
 	FixedCents         *int64   `json:"fixed_cents"`
 	PayrollMonthsCount *int     `json:"payroll_months_count" binding:"omitempty,min=1,max=12"`
-	Permissions        []string `json:"permissions" binding:"omitempty,dive,oneof=DASHBOARD STUDENTS USERS PLANS PAYMENTS PAYROLL REMINDERS REPORTS SETTINGS"`
+	Permissions        []string `json:"permissions" binding:"omitempty,dive,oneof=DASHBOARD STUDENTS USERS PLANS PAYMENTS PAYROLL REMINDERS REPORTS SETTINGS CRM"`
 }
 
 func parsePermissions(ss []string) []models.Permission {
