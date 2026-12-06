@@ -16,12 +16,17 @@ const (
 	PermReports   Permission = "REPORTS"
 	PermSettings  Permission = "SETTINGS"
 	PermCRM       Permission = "CRM"
+	// PermStudentFiles opens every student's file (no money) for viewing and entering, e.g. for secretaries.
+	PermStudentFiles Permission = "STUDENT_FILES"
+	// PermStudentSMS sends a text message to a filtered list of students or their parents.
+	PermStudentSMS Permission = "STUDENT_SMS"
 )
 
 // AllPermissions lists every permission for UI and validation.
 var AllPermissions = []Permission{
 	PermDashboard, PermStudents, PermUsers, PermPlans, PermPayments,
 	PermPayroll, PermReminders, PermReports, PermSettings, PermCRM,
+	PermStudentFiles, PermStudentSMS,
 }
 
 // UserPermission links a user to a permission (for RBAC).

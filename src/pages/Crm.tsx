@@ -66,6 +66,10 @@ const opts = (xs: string[]) => xs.map((x) => ({ value: x, label: x }));
 
 // ---------------------------------------------------------------- board
 
+/** "already our student" label for a CRM number. */
+const studentTag = (m: { name: string; as?: string; status?: string }) =>
+  `${m.as === "father" ? "پدرِ " : m.as === "mother" ? "مادرِ " : ""}دانش‌آموز ما${m.status && m.status !== "ACTIVE" ? " (قبلی)" : ""}`;
+
 function ContactCard({ c, meta, onOpen }: { c: CrmContact; meta: CrmMeta; onOpen: () => void }) {
   const agent = meta.agents.find((a) => a.id === c.assignee_id);
   return (
@@ -85,6 +89,7 @@ function ContactCard({ c, meta, onOpen }: { c: CrmContact; meta: CrmMeta; onOpen
       </div>
       <p className="mt-0.5 text-sm text-muted-foreground" dir="ltr">{fa(c.phone)}</p>
       <div className="mt-2 flex flex-wrap gap-1 text-[11px]">
+        {c.student && <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300" title={c.student.name}>{studentTag(c.student)}</span>}
         {c.audience === "PARENT" && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">والد</span>}
         {c.grade && <span className="rounded-full bg-muted px-2 py-0.5">{c.grade}</span>}
         {c.field && <span className="rounded-full bg-muted px-2 py-0.5">{c.field}</span>}
@@ -196,7 +201,7 @@ function ContactSheet({ id, meta, onClose }: { id: number | null; meta: CrmMeta;
                 )}
                 {q.data?.contact.student && (
                   <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">
-                    دانش‌آموز ثبت‌شده: {q.data.contact.student.name}
+                    {studentTag(q.data.contact.student)}: {q.data.contact.student.name}
                   </span>
                 )}
               </div>
@@ -292,6 +297,8 @@ function ContactSheet({ id, meta, onClose }: { id: number | null; meta: CrmMeta;
 function AddDialog({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (id: number) => void }) {
   const qc = useQueryClient();
   const [p, setP] = useState<ContactPatch>({});
+  const digits = (p.phone ?? "").replace(/[^0-9۰-۹]/g, "");
+  const known = useQuery({ queryKey: ["crm-check", digits], queryFn: () => crmApi.checkPhone(digits), enabled: open && digits.length >= 11, staleTime: 30_000 });
   const create = useMutation({
     mutationFn: () => crmApi.create(p),
     onSuccess: (c) => { qc.invalidateQueries({ queryKey: ["crm-contacts"] }); setP({}); onClose(); onCreated(c.id); },
@@ -302,7 +309,11 @@ function AddDialog({ open, onClose, onCreated }: { open: boolean; onClose: () =>
       <DialogContent dir="rtl" className="text-right">
         <DialogHeader><DialogTitle>پرونده جدید</DialogTitle></DialogHeader>
         <div className="grid grid-cols-2 gap-3">
-          <div className="col-span-2 space-y-1.5"><Label>موبایل *</Label><Input dir="ltr" inputMode="tel" autoFocus value={p.phone ?? ""} onChange={(e) => setP({ ...p, phone: e.target.value })} placeholder="09xxxxxxxxx" /></div>
+          <div className="col-span-2 space-y-1.5"><Label>موبایل *</Label><Input dir="ltr" inputMode="tel" autoFocus value={p.phone ?? ""} onChange={(e) => setP({ ...p, phone: e.target.value })} placeholder="09xxxxxxxxx" />
+            {known.data?.student && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">این شماره را داریم: {studentTag(known.data.student)} — {known.data.student.name}. مراقب باش با یک فروش تازه قاطی نشود.</p>}
+            {known.data?.contact_id && <p role="status" className="flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">این شماره همین حالا در قیف فروش پرونده دارد.
+              <Button size="sm" variant="outline" onClick={() => { onClose(); onCreated(known.data!.contact_id!); }}>باز کردن</Button></p>}
+          </div>
           <div className="col-span-2 space-y-1.5"><Label>نام</Label><Input value={p.name ?? ""} onChange={(e) => setP({ ...p, name: e.target.value })} /></div>
           <SelectField label="پایه" value={p.grade ?? ""} onChange={(v) => setP({ ...p, grade: v })} options={opts(GRADES)} />
           <SelectField label="رشته" value={p.field ?? ""} onChange={(v) => setP({ ...p, field: v })} options={opts(FIELDS)} />

@@ -74,7 +74,8 @@ export interface CrmContact {
   requests: number;
   last_request_at: string;
   created_at: string;
-  student?: { id: number; name: string };
+  /** an enrolled student this number belongs to (the student, or as = father / mother) */
+  student?: { id: number; name: string; status?: string; as?: "student" | "father" | "mother" };
 }
 
 export interface CrmActivity {
@@ -196,6 +197,7 @@ export const crmApi = {
     Object.entries(params).forEach(([k, v]) => v && q.set(k, v));
     return call<{ data: CrmContact[]; total: number; stage_counts: Record<string, number> }>(`/crm/contacts?${q}`);
   },
+  checkPhone: (phone: string) => call<{ phone?: string; contact_id?: number; student?: { id: number; name: string; status: string; as: string } }>(`/crm/check-phone?phone=${encodeURIComponent(phone)}`),
   contact: (id: number) => call<{ contact: CrmContact; activities: CrmActivity[] }>(`/crm/contacts/${id}`),
   create: (p: ContactPatch) => call<CrmContact>("/crm/contacts", json("POST", p), "ثبت پرونده ناموفق بود"),
   update: (id: number, p: ContactPatch) => call<CrmContact>(`/crm/contacts/${id}`, json("PATCH", p), "ذخیره ناموفق بود"),

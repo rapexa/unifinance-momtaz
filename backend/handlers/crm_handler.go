@@ -138,8 +138,21 @@ func (h *CrmHandler) List(c *gin.Context) {
 	}
 	counts, _ := h.svc.StageCounts(c.Request.Context(), f)
 	out := make([]gin.H, len(list))
+	phones := make([]string, 0, len(list)*2)
+	for i := range list {
+		phones = append(phones, list[i].Phone)
+		if list[i].ParentPhone != "" {
+			phones = append(phones, list[i].ParentPhone)
+		}
+	}
+	known := h.svc.StudentsByPhones(c.Request.Context(), phones)
 	for i := range list {
 		out[i] = contactDTO(&list[i])
+		if m, ok := known[list[i].Phone]; ok {
+			out[i]["student"] = m
+		} else if m, ok := known[list[i].ParentPhone]; ok && list[i].ParentPhone != "" {
+			out[i]["student"] = m
+		}
 	}
 	c.JSON(http.StatusOK, gin.H{"data": out, "total": total, "stage_counts": counts})
 }
@@ -174,7 +187,29 @@ func (h *CrmHandler) Create(c *gin.Context) {
 		crmFail(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, contactDTO(x))
+	dto := contactDTO(x)
+	if m, ok := h.svc.StudentsByPhones(c.Request.Context(), []string{x.Phone})[x.Phone]; ok {
+		dto["student"] = m
+	}
+	c.JSON(http.StatusCreated, dto)
+}
+
+// CheckPhone handles GET /crm/check-phone?phone=: is this number already a CRM contact or one of
+// our enrolled students (or their parent)? The add form asks while the number is typed.
+func (h *CrmHandler) CheckPhone(c *gin.Context) {
+	p := services.NormalizeIranMobile(c.Query("phone"))
+	if p == "" {
+		c.JSON(http.StatusOK, gin.H{})
+		return
+	}
+	out := gin.H{"phone": p}
+	if m, ok := h.svc.StudentsByPhones(c.Request.Context(), []string{p})[p]; ok {
+		out["student"] = m
+	}
+	if id := h.svc.ContactIDByPhone(c.Request.Context(), p); id > 0 {
+		out["contact_id"] = id
+	}
+	c.JSON(http.StatusOK, out)
 }
 
 // Update handles PATCH /crm/contacts/:id.

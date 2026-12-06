@@ -544,6 +544,13 @@ func (s *CrmService) Submit(ctx context.Context, in Intake) (*models.CrmContact,
 		if m := clip(in.Message, 1000); m != "" {
 			text += "\n" + m
 		}
+		if created {
+			// Our own students also leave their number in the app; say so, so the file is not mixed up with a new buyer.
+			if m, ok := s.StudentsByPhones(ctx, []string{phone})[phone]; ok {
+				who := map[string]string{"student": "دانش‌آموز", "father": "پدرِ", "mother": "مادرِ"}[m.As]
+				text += "\n(این شماره مال " + who + " ثبت‌شده «" + m.Name + "» است)"
+			}
+		}
 		kind := "SUBMIT"
 		if in.Event == "abandoned" {
 			// Started paying in the app and stopped: hot, call today unless they already bought.
@@ -760,6 +767,48 @@ func (s *CrmService) StudentByPhone(ctx context.Context, phone string) (uint, st
 		return 0, ""
 	}
 	return st.ID, strings.TrimSpace(st.FirstName + " " + st.LastName)
+}
+
+// ContactIDByPhone returns the CRM contact with this number, or 0.
+func (s *CrmService) ContactIDByPhone(ctx context.Context, phone string) uint {
+	var c models.CrmContact
+	if s.db.WithContext(ctx).Select("id").Where("phone = ?", phone).First(&c).Error != nil {
+		return 0
+	}
+	return c.ID
+}
+
+// StudentMatch is an enrolled student a CRM number belongs to (the student or a parent).
+type StudentMatch struct {
+	ID     uint   `json:"id"`
+	Name   string `json:"name"`
+	Status string `json:"status"`
+	As     string `json:"as"` // student | father | mother
+}
+
+// StudentsByPhones finds, for each number, the enrolled student it belongs to, so the sales team
+// sees "this is already our student" and does not sell to them again or mix up two files.
+func (s *CrmService) StudentsByPhones(ctx context.Context, phones []string) map[string]StudentMatch {
+	out := map[string]StudentMatch{}
+	if len(phones) == 0 {
+		return out
+	}
+	var rows []models.Student
+	s.db.WithContext(ctx).Select("id, first_name, last_name, status, phone, father_phone, mother_phone").
+		Where("phone IN ? OR father_phone IN ? OR mother_phone IN ?", phones, phones, phones).Order("id DESC").Find(&rows)
+	for _, st := range rows {
+		name := strings.TrimSpace(st.FirstName + " " + st.LastName)
+		for as, p := range map[string]string{"student": st.Phone, "father": st.FatherPhone, "mother": st.MotherPhone} {
+			if p == "" {
+				continue
+			}
+			if old, ok := out[p]; ok && (old.Status == string(models.StudentStatusActive) || st.Status != models.StudentStatusActive) {
+				continue // keep an active student over an old file
+			}
+			out[p] = StudentMatch{ID: st.ID, Name: name, Status: string(st.Status), As: as}
+		}
+	}
+	return out
 }
 
 // ContactInput is a manual add or an edit; nil fields are left unchanged on edit.

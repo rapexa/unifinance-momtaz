@@ -87,6 +87,8 @@ const PERMISSION_LABELS: Record<string, string> = {
   REPORTS: "گزارش‌ها",
   SETTINGS: "مدیریت سال مالی",
   CRM: "قیف فروش (CRM)",
+  STUDENT_FILES: "پرونده دانش‌آموزان (بدون اطلاعات مالی)",
+  STUDENT_SMS: "پیامک گروهی به دانش‌آموزان",
 };
 
 interface UserRow {
@@ -192,7 +194,7 @@ const COMP_KIND_LABELS: Record<string, string> = {
 const ALL_PERMISSION_CODES: PermissionCode[] = [
   PERMISSIONS.DASHBOARD, PERMISSIONS.STUDENTS, PERMISSIONS.USERS, PERMISSIONS.PLANS,
   PERMISSIONS.PAYMENTS, PERMISSIONS.PAYROLL, PERMISSIONS.REMINDERS, PERMISSIONS.REPORTS, PERMISSIONS.SETTINGS,
-  PERMISSIONS.CRM,
+  PERMISSIONS.CRM, PERMISSIONS.STUDENT_FILES, PERMISSIONS.STUDENT_SMS,
 ];
 
 function EditUserForm({

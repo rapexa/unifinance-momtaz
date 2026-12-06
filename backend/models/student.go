@@ -320,6 +320,17 @@ type Student struct {
 	// Home address
 	HomeAddress string `gorm:"size:500"`
 
+	// Student file (Momtaz, 1405-09-16): what the office knows about the student beyond money,
+	// filled in by the secretaries and used to filter lists and send group messages.
+	BirthMonth int    `gorm:"not null;default:0;index"` // Jalali month 1-12; 0 = unknown
+	BirthDay   int    `gorm:"not null;default:0"`       // 1-31; 0 = unknown
+	Grade      string `gorm:"size:30;index"`
+	Field      string `gorm:"size:30;index"`
+	Province   string `gorm:"size:40;index"`
+	City       string `gorm:"size:60;index"`
+	SchoolType string `gorm:"size:40;index"`
+	PostalCode string `gorm:"size:10"`
+
 	// DeliveryMode: ONLINE or IN_PERSON (private students). Empty for school-channel / legacy rows.
 	DeliveryMode DeliveryMode `gorm:"type:varchar(32);index"`
 

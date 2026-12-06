@@ -21,6 +21,7 @@ import Home from "./pages/Home";
 import Landing from "./pages/Landing";
 import Leads from "./pages/Leads";
 import Crm from "./pages/Crm";
+import StudentFiles from "./pages/StudentFiles";
 
 const queryClient = new QueryClient();
 
@@ -37,6 +38,7 @@ const App = () => (
           <Route path="/dashboard" element={<Index />} />
           <Route path="/users" element={<Users />} />
           <Route path="/students" element={<Students />} />
+          <Route path="/student-files" element={<StudentFiles />} />
           <Route path="/plans" element={<Plans />} />
           <Route path="/payments" element={<Payments />} />
           <Route path="/payroll" element={<Payroll />} />

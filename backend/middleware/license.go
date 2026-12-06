@@ -36,7 +36,7 @@ func LicenseGuard(lic *services.LicenseService) gin.HandlerFunc {
 
 		var err error
 		switch {
-		case m == http.MethodPost && c.FullPath() == "/api/v1/students":
+		case m == http.MethodPost && (c.FullPath() == "/api/v1/students" || c.FullPath() == "/api/v1/student-files"):
 			err = lic.CheckCanCreateStudent(ctx)
 		case m == http.MethodPost && c.FullPath() == "/api/v1/users":
 			err = lic.CheckCanCreateUser(ctx)

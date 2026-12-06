@@ -101,6 +101,8 @@ func main() {
 	leadHandler := handlers.NewLeadHandler(services.NewLeadService(db, melipayamakService, cfg.SaaS.NotifyPhone), cfg)
 	crmService := services.NewCrmService(db, melipayamakService)
 	crmHandler := handlers.NewCrmHandler(crmService)
+	studentFileHandler := handlers.NewStudentFileHandler(db, melipayamakService)
+	registrationHandler := handlers.NewRegistrationReportHandler(db)
 	paymentGatewayHandler := handlers.NewPaymentGatewayHandler(paymentService, zarinpalService, db, cfg.FrontendURL)
 
 	// Gin engine (custom recovery logs panics in Persian-friendly JSON)
@@ -216,6 +218,19 @@ func main() {
 		students.DELETE("/:id", studentHandler.Delete)
 	}
 
+	// Student files: the non-financial file of every student, for secretaries (STUDENT_FILES).
+	files := protected.Group("/student-files")
+	files.Use(middleware.PermissionMiddleware(permService, models.PermStudentFiles))
+	{
+		files.GET("", studentFileHandler.List)
+		files.GET("/meta", studentFileHandler.Meta)
+		files.GET("/:id", studentFileHandler.Get)
+		files.POST("", studentFileHandler.Create)
+		files.PUT("/:id", studentFileHandler.Update)
+	}
+	// Group text messages to a filtered list (STUDENT_SMS).
+	protected.POST("/student-messages", middleware.PermissionMiddleware(permService, models.PermStudentSMS), studentFileHandler.Message)
+
 	// School contracts (bulk school enrollments — same STUDENTS permission)
 	schoolContracts := protected.Group("/school-contracts")
 	schoolContracts.Use(middleware.PermissionMiddleware(permService, models.PermStudents))
@@ -322,6 +337,7 @@ func main() {
 		crm.POST("/contacts/:id/notes", crmHandler.AddNote)
 		crm.POST("/contacts/:id/no-answer", crmHandler.NoAnswer)
 		crm.GET("/due-count", crmHandler.DueCount)
+		crm.GET("/check-phone", crmHandler.CheckPhone)
 		crm.GET("/reports", crmHandler.Report)
 		crm.POST("/stages", crmHandler.CreateStage)
 		crm.PUT("/stages/order", crmHandler.ReorderStages)
@@ -346,6 +362,8 @@ func main() {
 		dashboard.GET("/debt-alerts", dashboardHandler.GetDebtAlerts)
 		dashboard.GET("/revenue-trend", dashboardHandler.GetRevenueTrend)
 		dashboard.GET("/overview", dashboardHandler.GetOverview)
+		dashboard.GET("/registrations", registrationHandler.Months)
+		dashboard.GET("/registrations/detail", registrationHandler.Detail)
 	}
 
 	// Payroll

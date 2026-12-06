@@ -9,6 +9,8 @@ import { RevenueChart } from "@/components/dashboard/RevenueChart";
 import { DebtAlerts } from "@/components/dashboard/DebtAlerts";
 import { QuickActions } from "@/components/dashboard/QuickActions";
 import { FinanceDashboard } from "@/components/dashboard/FinanceDashboard";
+import { RegistrationsPanel } from "@/components/dashboard/RegistrationsPanel";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getDashboardSummary, getRevenueTrend } from "@/api/dashboardApi";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { PERMISSIONS } from "@/api/settingsApi";
@@ -16,6 +18,8 @@ import { Button } from "@/components/ui/button";
 
 const FIRST_ROUTE_BY_PERMISSION: Record<string, string> = {
   [PERMISSIONS.STUDENTS]: "/students",
+  [PERMISSIONS.STUDENT_FILES]: "/student-files",
+  [PERMISSIONS.CRM]: "/crm",
   [PERMISSIONS.USERS]: "/users",
   [PERMISSIONS.PLANS]: "/plans",
   [PERMISSIONS.PAYMENTS]: "/payments",
@@ -38,7 +42,7 @@ const Dashboard = () => {
     if (!profile) return;
     const perms = profile.permissions;
     if (perms !== undefined && !perms.includes(PERMISSIONS.DASHBOARD)) {
-      const first = [PERMISSIONS.STUDENTS, PERMISSIONS.USERS, PERMISSIONS.PLANS, PERMISSIONS.PAYMENTS, PERMISSIONS.PAYROLL, PERMISSIONS.REMINDERS, PERMISSIONS.REPORTS, PERMISSIONS.SETTINGS].find((p) => perms.includes(p));
+      const first = [PERMISSIONS.STUDENTS, PERMISSIONS.STUDENT_FILES, PERMISSIONS.CRM, PERMISSIONS.USERS, PERMISSIONS.PLANS, PERMISSIONS.PAYMENTS, PERMISSIONS.PAYROLL, PERMISSIONS.REMINDERS, PERMISSIONS.REPORTS, PERMISSIONS.SETTINGS].find((p) => perms.includes(p));
       navigate(FIRST_ROUTE_BY_PERMISSION[first ?? PERMISSIONS.SETTINGS] ?? "/settings", { replace: true });
     }
   }, [profile, navigate]);
@@ -65,8 +69,15 @@ const Dashboard = () => {
 
   if (isAdmin) {
     return (
-      <MainLayout title="داشبورد" subtitle="خلاصه وضعیت مالی سیستم">
-        <FinanceDashboard />
+      <MainLayout title="داشبورد" subtitle="وضعیت مالی و ثبت‌نامی">
+        <Tabs defaultValue={sessionStorage.getItem("dash-tab") ?? "finance"} onValueChange={(v) => sessionStorage.setItem("dash-tab", v)} dir="rtl">
+          <TabsList className="mb-4">
+            <TabsTrigger value="finance">داشبورد مالی</TabsTrigger>
+            <TabsTrigger value="registrations">ثبت‌نام و ریزش</TabsTrigger>
+          </TabsList>
+          <TabsContent value="finance"><FinanceDashboard /></TabsContent>
+          <TabsContent value="registrations"><RegistrationsPanel /></TabsContent>
+        </Tabs>
       </MainLayout>
     );
   }
@@ -132,6 +143,10 @@ const Dashboard = () => {
       {/* Recent payments */}
       <div className="mt-6">
         <RecentPaymentsTable payments={summary?.recent_payments} isLoading={summaryLoading} />
+      </div>
+
+      <div className="mt-6">
+        <RegistrationsPanel />
       </div>
     </MainLayout>
   );

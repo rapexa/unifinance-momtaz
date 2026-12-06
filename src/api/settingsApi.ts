@@ -76,6 +76,8 @@ export const PERMISSIONS = {
   REPORTS: "REPORTS",
   SETTINGS: "SETTINGS",
   CRM: "CRM",
+  STUDENT_FILES: "STUDENT_FILES",
+  STUDENT_SMS: "STUDENT_SMS",
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
