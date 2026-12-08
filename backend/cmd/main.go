@@ -101,7 +101,7 @@ func main() {
 	leadHandler := handlers.NewLeadHandler(services.NewLeadService(db, melipayamakService, cfg.SaaS.NotifyPhone), cfg)
 	crmService := services.NewCrmService(db, melipayamakService)
 	crmHandler := handlers.NewCrmHandler(crmService)
-	studentFileHandler := handlers.NewStudentFileHandler(db, melipayamakService)
+	studentFileHandler := handlers.NewStudentFileHandler(db, melipayamakService, studentService, paymentService)
 	registrationHandler := handlers.NewRegistrationReportHandler(db)
 	paymentGatewayHandler := handlers.NewPaymentGatewayHandler(paymentService, zarinpalService, db, cfg.FrontendURL)
 

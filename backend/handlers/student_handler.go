@@ -85,6 +85,8 @@ type StudentDoc struct {
 	ScheduleMonths   int   `json:"schedule_months,omitempty"`
 	// EndDate (YYYY-MM-DD) is when the student stopped being active; billing stops there.
 	EndDate string `json:"end_date,omitempty"`
+	// RemovalReason says why an INACTIVE/DELETED student left.
+	RemovalReason string `json:"removal_reason,omitempty"`
 	// AdvisoryStartDate is JoinDate as YYYY-MM-DD (تاریخ شروع مشاوره).
 	AdvisoryStartDate string                 `json:"advisory_start_date,omitempty"`
 	RolePayouts       []StudentRolePayoutDoc `json:"role_payouts,omitempty"`
@@ -164,6 +166,7 @@ func toStudentDoc(s *models.Student) StudentDoc {
 	if s.EndDate != nil {
 		doc.EndDate = s.EndDate.Format("2006-01-02")
 	}
+	doc.RemovalReason = s.RemovalReason
 	if len(s.StudentRolePayouts) > 0 {
 		doc.RolePayouts = make([]StudentRolePayoutDoc, 0, len(s.StudentRolePayouts))
 		for _, rp := range s.StudentRolePayouts {
@@ -810,6 +813,7 @@ func (h *StudentHandler) Update(c *gin.Context) {
 		SchoolContractID            *uint                      `json:"school_contract_id" binding:"omitempty"`
 		DeliveryMode                string                     `json:"delivery_mode" binding:"omitempty,oneof=ONLINE IN_PERSON"`
 		Status                      string                     `json:"status" binding:"omitempty,oneof=ACTIVE INACTIVE DELETED"`
+		RemovalReason               *string                    `json:"removal_reason"`
 		AdvisorID                   *uint                      `json:"advisor_id" binding:"omitempty"`
 		AdvisorCommissionKind       string                     `json:"advisor_commission_kind" binding:"omitempty,oneof=NONE PERCENT FIXED_PER_PAYMENT PERCENT_OF_CONTRACT FIXED_MONTHLY"`
 		AdvisorCommissionPercent    *float64                   `json:"advisor_commission_percent" binding:"omitempty"`
@@ -865,6 +869,9 @@ func (h *StudentHandler) Update(c *gin.Context) {
 	student.RegistrationChannel = channel
 	if payload.Status != "" {
 		setStudentStatus(student, models.StudentStatus(payload.Status))
+	}
+	if payload.RemovalReason != nil {
+		student.RemovalReason = cut(*payload.RemovalReason, 300)
 	}
 	if middleware.DataScopeUserID(c) == nil {
 		if payload.AdvisorID != nil {
@@ -1006,7 +1013,7 @@ func (h *StudentHandler) Delete(c *gin.Context) {
 		}
 	}
 
-	if err := h.service.Delete(c.Request.Context(), uint(id)); err != nil {
+	if err := h.service.Delete(c.Request.Context(), uint(id), cut(c.Query("reason"), 300)); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete student"})
 		return
 	}

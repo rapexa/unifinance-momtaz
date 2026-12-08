@@ -57,10 +57,14 @@ func (s *StudentService) Update(ctx context.Context, student *models.Student) er
 	return s.repo.Update(ctx, student)
 }
 
-func (s *StudentService) Delete(ctx context.Context, id uint) error {
+// Delete moves the student to DELETED; a non-empty reason is kept for the removals report.
+func (s *StudentService) Delete(ctx context.Context, id uint, reason string) error {
 	st, err := s.repo.FindByID(ctx, id)
 	if err != nil {
 		return err
+	}
+	if reason != "" {
+		st.RemovalReason = reason
 	}
 	if st.Status == models.StudentStatusActive || st.EndDate == nil {
 		now := time.Now()

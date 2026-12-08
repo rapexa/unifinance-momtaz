@@ -52,6 +52,8 @@ export interface StudentApi {
   schedule_months?: number;
   /** YYYY-MM-DD — تاریخ پایان (غیرفعال شدن) */
   end_date?: string;
+  /** why the student left (INACTIVE / DELETED) */
+  removal_reason?: string;
   enrollment_amount_cents?: number;
   /** YYYY-MM-DD — تاریخ شروع مشاوره */
   advisory_start_date?: string;
@@ -304,6 +306,7 @@ export interface UpdateStudentPayload {
   school_contract_id?: number;
   delivery_mode?: DeliveryMode;
   status?: "ACTIVE" | "INACTIVE" | "DELETED";
+  removal_reason?: string;
   advisor_id?: number | null;
   advisor_commission_kind?: AdvisorCommissionKind;
   advisor_commission_percent?: number;
@@ -339,8 +342,9 @@ export async function updateStudent(
   return data as StudentApi;
 }
 
-export async function deleteStudent(id: number): Promise<void> {
-  const res = await authFetch(`${API_BASE}/students/${id}`, {
+export async function deleteStudent(id: number, reason?: string): Promise<void> {
+  const q = reason?.trim() ? `?reason=${encodeURIComponent(reason.trim())}` : "";
+  const res = await authFetch(`${API_BASE}/students/${id}${q}`, {
     method: "DELETE",
     headers: getAuthHeaders(),
   });

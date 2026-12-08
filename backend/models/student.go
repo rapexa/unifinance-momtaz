@@ -330,6 +330,10 @@ type Student struct {
 	City       string `gorm:"size:60;index"`
 	SchoolType string `gorm:"size:40;index"`
 	PostalCode string `gorm:"size:10"`
+	// Referrer is who introduced the student (Momtaz, 1405-09-18), shown with the month's joins.
+	Referrer string `gorm:"size:120"`
+	// RemovalReason says why the student left, shown with the month's removals.
+	RemovalReason string `gorm:"size:300"`
 
 	// DeliveryMode: ONLINE or IN_PERSON (private students). Empty for school-channel / legacy rows.
 	DeliveryMode DeliveryMode `gorm:"type:varchar(32);index"`

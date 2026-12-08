@@ -6,25 +6,28 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { parseJalaliParts, toPersianDigits, todayJalaliString } from "@/lib/jalaliDate";
 import { cn } from "@/lib/utils";
-import { studentFilesApi, type RegistrationMonth } from "@/api/studentFilesApi";
+import { studentFilesApi, type AdvisorRegistrations, type RegistrationMonth } from "@/api/studentFilesApi";
 
 /*
  * Registration dashboard (Momtaz, 1405-09-16): joins and removals of each Jalali month, with a
- * click on a month (or its bar) listing those students with their details.
+ * click on a month (or its bar) listing those students with their details. Since 1405-09-18 also
+ * per advisor (who loses the most students) and why students leave.
  */
 
 const fa = (n: number | string) => toPersianDigits(String(n));
 const toman = (n: number) => Math.round(n).toLocaleString("fa-IR");
 type Kind = "joins" | "removals";
+type Open = { month: number; kind: Kind; advisor?: AdvisorRegistrations };
 
-function DetailDialog({ year, month, kind, onClose }: { year: number; month: number; kind: Kind; onClose: () => void }) {
-  const q = useQuery({ queryKey: ["registrations-detail", year, month, kind], queryFn: () => studentFilesApi.registrationDetail(year, month, kind) });
+function DetailDialog({ year, month, kind, advisor, onClose }: Open & { year: number; onClose: () => void }) {
+  const advisorId = advisor ? advisor.advisor_id : undefined;
+  const q = useQuery({ queryKey: ["registrations-detail", year, month, kind, advisorId], queryFn: () => studentFilesApi.registrationDetail(year, month, kind, advisorId) });
   const removals = kind === "removals";
   const sum = q.data?.data.reduce((a, r) => a + r.enrollment_toman, 0) ?? 0;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent dir="rtl" className="max-h-[90vh] max-w-5xl overflow-y-auto">
-        <DialogHeader><DialogTitle>{removals ? "حذفی‌های" : "جذبی‌های"} {fa(q.data?.label ?? "")}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{removals ? "حذفی‌های" : "جذبی‌های"} {fa(q.data?.label ?? "")}{advisor && ` · ${advisor.name}`}</DialogTitle></DialogHeader>
         {q.isLoading ? <p className="py-8 text-center text-muted-foreground">در حال بارگذاری…</p>
           : q.isError ? <p className="py-8 text-center text-destructive">{(q.error as Error).message}</p>
           : !q.data?.data.length ? <p className="py-8 text-center text-muted-foreground">در این ماه کسی {removals ? "حذف نشده" : "ثبت‌نام نکرده"}.</p>
@@ -33,7 +36,7 @@ function DetailDialog({ year, month, kind, onClose }: { year: number; month: num
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-xs text-muted-foreground">
-                  <tr>{["نام", "پایه و رشته", "شهر و مدرسه", "طرح", "مشاور", "نوع", "ثبت‌نام", ...(removals ? ["حذف", "مدت"] : []), "مبلغ (تومان)"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 text-start font-medium">{h}</th>)}</tr>
+                  <tr>{["نام", "پایه و رشته", "شهر و مدرسه", "طرح", "مشاور", "نوع", "ثبت‌نام", ...(removals ? ["حذف", "مدت", "علت حذف"] : ["معرف"]), "مبلغ (تومان)"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 text-start font-medium">{h}</th>)}</tr>
                 </thead>
                 <tbody>
                   {q.data.data.map((r) => (
@@ -45,7 +48,10 @@ function DetailDialog({ year, month, kind, onClose }: { year: number; month: num
                       <td className="px-3 py-2">{r.advisor || "—"}</td>
                       <td className="px-3 py-2">{r.channel === "SCHOOL" ? "مدرسه" : "آزاد"}</td>
                       <td className="whitespace-nowrap px-3 py-2">{fa(r.join_date)}</td>
-                      {removals && <><td className="whitespace-nowrap px-3 py-2">{r.end_date ? fa(r.end_date) : "—"}</td><td className="whitespace-nowrap px-3 py-2">{fa(r.days)} روز</td></>}
+                      {removals
+                        ? <><td className="whitespace-nowrap px-3 py-2">{r.end_date ? fa(r.end_date) : "—"}</td><td className="whitespace-nowrap px-3 py-2">{fa(r.days)} روز</td>
+                          <td className={cn("min-w-40 px-3 py-2", !r.removal_reason && "text-muted-foreground")}>{r.removal_reason || "ثبت نشده"}</td></>
+                        : <td className="px-3 py-2">{r.referrer || "—"}</td>}
                       <td className="px-3 py-2">{r.enrollment_toman ? toman(r.enrollment_toman) : "—"}</td>
                     </tr>
                   ))}
@@ -61,7 +67,7 @@ function DetailDialog({ year, month, kind, onClose }: { year: number; month: num
 export function RegistrationsPanel() {
   const thisYear = parseJalaliParts(todayJalaliString())?.jy ?? 1405;
   const [year, setYear] = useState(thisYear);
-  const [open, setOpen] = useState<{ month: number; kind: Kind } | null>(null);
+  const [open, setOpen] = useState<Open | null>(null);
   const q = useQuery({ queryKey: ["registrations", year], queryFn: () => studentFilesApi.registrations(year) });
   const d = q.data;
   const chart = (d?.months ?? []).map((m: RegistrationMonth) => ({ ...m, removalsNeg: -m.removals }));
@@ -127,7 +133,54 @@ export function RegistrationsPanel() {
           </tbody>
         </table>
       </div>
-      {open && <DetailDialog year={year} month={open.month} kind={open.kind} onClose={() => setOpen(null)} />}
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="card-elevated overflow-x-auto lg:col-span-2">
+          <h3 className="px-4 pt-4 text-sm font-bold">به تفکیک مشاور · {fa(year)}</h3>
+          <p className="px-4 text-xs text-muted-foreground">بیشترین حذفی بالاتر. روی عدد بزن تا اسم‌ها را ببینی.</p>
+          <table className="mt-2 w-full text-sm">
+            <thead className="bg-muted/50 text-xs text-muted-foreground">
+              <tr>{["مشاور", "جذبی", "حذفی", "درصد ریزش", "فعال الان"].map((h) => <th key={h} className="px-3 py-2 text-start font-medium">{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {(d?.by_advisor ?? []).map((a) => {
+                const rate = a.joins ? Math.round((a.removals / a.joins) * 100) : null;
+                const btn = (kind: Kind, n: number) => (
+                  <button disabled={!n} onClick={() => setOpen({ month: 0, kind, advisor: a })}
+                    className={cn("min-w-10 rounded-md px-2 py-1 font-bold tabular-nums transition-colors", n ? (kind === "joins" ? "text-emerald-700 hover:bg-emerald-50" : "text-destructive hover:bg-red-50") : "text-muted-foreground")}>{fa(n)}</button>
+                );
+                return (
+                  <tr key={a.advisor_id ?? 0} className="border-t">
+                    <td className="px-3 py-1.5 font-medium">{a.name}</td>
+                    <td className="px-3 py-1.5">{btn("joins", a.joins)}</td>
+                    <td className="px-3 py-1.5">{btn("removals", a.removals)}</td>
+                    <td className={cn("px-3 py-1.5 tabular-nums", rate !== null && rate >= 20 ? "font-bold text-destructive" : "text-muted-foreground")}>{rate === null ? "—" : `${fa(rate)}٪`}</td>
+                    <td className="px-3 py-1.5 tabular-nums">{fa(a.active)}</td>
+                  </tr>
+                );
+              })}
+              {d && !d.by_advisor.length && <tr><td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">در این سال ثبت‌نامی نیست.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <div className="card-elevated p-4">
+          <h3 className="text-sm font-bold">علت حذف‌ها · {fa(year)}</h3>
+          <p className="text-xs text-muted-foreground">علت را در پرونده دانش‌آموز یا موقع حذف بنویسید.</p>
+          <ul className="mt-3 space-y-2">
+            {(d?.reasons ?? []).map((r) => {
+              const pct = d?.removals ? (r.n / d.removals) * 100 : 0;
+              return (
+                <li key={r.reason} className="space-y-1">
+                  <div className="flex justify-between gap-2 text-sm"><span className={cn(r.reason === "ثبت نشده" && "text-muted-foreground")}>{r.reason}</span><span className="font-bold tabular-nums">{fa(r.n)}</span></div>
+                  <div className="h-1.5 rounded-full bg-muted"><div className="h-full rounded-full bg-destructive/70" style={{ width: `${pct}%` }} /></div>
+                </li>
+              );
+            })}
+            {d && !d.reasons.length && <li className="text-sm text-muted-foreground">در این سال حذفی نبوده.</li>}
+          </ul>
+          {!!d?.removals && <Button variant="outline" size="sm" className="mt-4 w-full" onClick={() => setOpen({ month: 0, kind: "removals" })}>همه حذفی‌های {fa(year)}</Button>}
+        </div>
+      </div>
+      {open && <DetailDialog year={year} {...open} onClose={() => setOpen(null)} />}
     </div>
   );
 }

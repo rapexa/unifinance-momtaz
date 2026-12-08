@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ChevronLeft, ChevronRight, FilterX, FolderOpen, MessageSquareText, Plus, Search, UserRound } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
@@ -54,15 +55,33 @@ const monthOpts = JALALI_MONTH_NAMES.map((m, i) => ({ value: String(i + 1), labe
 const blank: StudentFileInput = {
   first_name: "", last_name: "", phone: "", birth_month: 0, birth_day: 0, grade: "", field: "", province: "", city: "", school_name: "", school_type: "",
   plan_id: null, join_date: "", advisor_id: null, home_address: "", postal_code: "", father_name: "", mother_name: "", father_job: "", mother_job: "", father_phone: "", mother_phone: "",
+  referrer: "", removal_reason: "",
 };
 
-function FileDialog({ file, meta, onClose }: { file: StudentFile | "new"; meta: StudentFileMeta; onClose: () => void }) {
+/** A new file started from elsewhere (the CRM's «ثبت پرونده»), passed as router state. */
+export type FileDraft = Partial<Pick<StudentFileInput, "first_name" | "last_name" | "phone" | "father_phone" | "mother_phone" | "referrer">>;
+
+const digits = (s: string) => s.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[^0-9]/g, "");
+const grouped = (s: string) => (s ? Number(s).toLocaleString("fa-IR") : "");
+
+function FileDialog({ file, meta, draft, onClose }: { file: StudentFile | "new"; meta: StudentFileMeta; draft?: FileDraft; onClose: () => void }) {
   const qc = useQueryClient();
   const isNew = file === "new";
-  const [f, setF] = useState<StudentFileInput>(() => (isNew ? { ...blank } : { ...file, join_date: isoToJalaliString(file.join_date) }));
+  const [f, setF] = useState<StudentFileInput>(() => {
+    if (isNew) return { ...blank, ...draft };
+    const { enrollment_toman: _p, end_date: _e, ...rest } = file;
+    return { ...rest, join_date: isoToJalaliString(file.join_date) };
+  });
+  const startPrice = isNew || !file.enrollment_toman ? "" : String(file.enrollment_toman);
+  const [price, setPrice] = useState(startPrice);
+  const removed = !isNew && file.status !== "ACTIVE";
   const set = <K extends keyof StudentFileInput>(k: K, v: StudentFileInput[K]) => setF((x) => ({ ...x, [k]: v }));
   const save = useMutation({
-    mutationFn: () => (isNew ? studentFilesApi.create(f) : studentFilesApi.update(file.id, f)),
+    mutationFn: () => {
+      // The price is sent only when it was changed, so opening and saving a file never touches billing.
+      const body = { ...f, enrollment_toman: price !== startPrice ? Number(price || 0) : null };
+      return isNew ? studentFilesApi.create(body) : studentFilesApi.update(file.id, body);
+    },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["student-files"] }); toast({ title: isNew ? "پرونده ثبت شد" : "پرونده ذخیره شد" }); onClose(); },
     onError,
   });
@@ -95,6 +114,22 @@ function FileDialog({ file, meta, onClose }: { file: StudentFile | "new"; meta: 
           </div>
         </section>
         <section className="space-y-3 border-t pt-4">
+          <h3 className="text-sm font-bold">ثبت‌نام <span className="font-normal text-muted-foreground">(اختیاری)</span></h3>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="مبلغ ثبت‌نام (تومان)">
+              <Input inputMode="numeric" dir="ltr" className="text-left tabular-nums" placeholder="مثلاً ۱۲٬۰۰۰٬۰۰۰" value={grouped(price)} onChange={(e) => setPrice(digits(e.target.value).slice(0, 11))} />
+              <p className="text-[11px] text-muted-foreground">وقتی با طرح فرق دارد بنویسید؛ در بخش مالی هم همین مبلغ حساب می‌شود.</p>
+            </Field>
+            {txt("referrer", "معرف", false, { placeholder: "مثلاً نام دانش‌آموز، اینستاگرام، مدرسه" })}
+          </div>
+          {removed && (
+            <div className="grid gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 sm:grid-cols-3">
+              <p className="text-sm text-destructive sm:col-span-3">این دانش‌آموز {file.status === "DELETED" ? "حذف شده" : "غیرفعال است"}{file.end_date ? ` (از ${fa(isoToJalaliString(file.end_date))})` : ""}.</p>
+              <Field label="علت حذف" className="sm:col-span-3"><Input value={f.removal_reason} maxLength={300} onChange={(e) => set("removal_reason", e.target.value)} placeholder="مثلاً هزینه، رضایت نداشت، تغییر رشته، کنکور تمام شد" /></Field>
+            </div>
+          )}
+        </section>
+        <section className="space-y-3 border-t pt-4">
           <h3 className="text-sm font-bold">پدر و مادر <span className="font-normal text-muted-foreground">(اختیاری)</span></h3>
           <div className="grid gap-3 sm:grid-cols-3">
             {txt("father_name", "نام پدر")}
@@ -111,7 +146,7 @@ function FileDialog({ file, meta, onClose }: { file: StudentFile | "new"; meta: 
           <Button variant="outline" onClick={onClose}>انصراف</Button>
           <Button onClick={() => save.mutate()} disabled={save.isPending}>{save.isPending ? "در حال ذخیره…" : "ذخیره پرونده"}</Button>
         </DialogFooter>
-        {isNew && <p className="text-xs text-muted-foreground">بخش مالی (مبلغ، اقساط، سهم مشاور) را تیم مالی بعداً از صفحه «دانش‌آموزان» کامل می‌کند.</p>}
+        {isNew && <p className="text-xs text-muted-foreground">این پرونده همان دانش‌آموزِ بخش مالی است و در صفحه «دانش‌آموزان» هم دیده می‌شود. اقساط و سهم مشاور را تیم مالی همان‌جا کامل می‌کند.</p>}
       </DialogContent>
     </Dialog>
   );
@@ -158,7 +193,12 @@ export default function StudentFiles() {
   const canSms = !!profile && (profile.permissions === undefined || profile.full_access || profile.permissions.includes("STUDENT_SMS"));
   const [filters, setFilters] = useState<FileFilters>({});
   const [page, setPage] = useState(1);
-  const [open, setOpen] = useState<StudentFile | "new" | null>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+  // The CRM sends a won contact here to start their file.
+  const [draft] = useState<FileDraft | undefined>(() => (location.state as { draft?: FileDraft } | null)?.draft);
+  const [open, setOpen] = useState<StudentFile | "new" | null>(() => (draft ? "new" : null));
+  useEffect(() => { if (draft) navigate(location.pathname, { replace: true, state: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [msg, setMsg] = useState(false);
   const setFilter = (k: string, v: string) => { setFilters((x) => ({ ...x, [k]: v || undefined })); setPage(1); };
   const meta = useQuery({ queryKey: ["student-files", "meta"], queryFn: studentFilesApi.meta });
@@ -233,7 +273,7 @@ export default function StudentFiles() {
           </div>}
       </div>
 
-      {open && m && <FileDialog file={open} meta={m} onClose={() => setOpen(null)} />}
+      {open && m && <FileDialog file={open} meta={m} draft={open === "new" ? draft : undefined} onClose={() => setOpen(null)} />}
       {msg && <MessageDialog filters={filters} total={q.data?.total ?? 0} onClose={() => setMsg(false)} />}
     </MainLayout>
   );

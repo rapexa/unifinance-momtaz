@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -443,6 +444,7 @@ function EditStudentForm({
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE" | "DELETED">(
     student.status === "DELETED" ? "DELETED" : student.status === "INACTIVE" ? "INACTIVE" : "ACTIVE"
   );
+  const [removalReason, setRemovalReason] = useState(student.removal_reason ?? "");
   const [advisorId, setAdvisorId] = useState(student.advisor_id != null ? String(student.advisor_id) : "none");
   const [planId, setPlanId] = useState(student.current_plan_id != null ? String(student.current_plan_id) : "none");
   const [enrollmentAmount, setEnrollmentAmount] = useState(
@@ -716,6 +718,12 @@ function EditStudentForm({
           </SelectContent>
         </Select>
       </div>
+      {status !== "ACTIVE" && (
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">علت حذف</Label>
+          <Input value={removalReason} maxLength={300} onChange={(e) => setRemovalReason(e.target.value)} placeholder="مثلاً هزینه، رضایت نداشت، تغییر رشته" />
+        </div>
+      )}
       <DialogFooter>
         <Button variant="outline" onClick={onCancel} disabled={mutation.isPending}>
           انصراف
@@ -739,6 +747,7 @@ function EditStudentForm({
               home_address: homeAddress.trim() || undefined,
               registration_channel: registrationChannel,
               status,
+              removal_reason: status !== "ACTIVE" ? removalReason.trim() : undefined,
               advisor_id: advisorId === "none" ? null : Number(advisorId),
             };
             if (registrationChannel === "SCHOOL") {
@@ -1007,14 +1016,16 @@ const Students = () => {
     },
   });
 
+  const [deleteReason, setDeleteReason] = useState("");
   const deleteMutation = useMutation({
-    mutationFn: deleteStudentApi,
+    mutationFn: (id: number) => deleteStudentApi(id, deleteReason),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["students"] });
       queryClient.invalidateQueries({ queryKey: ["students-summary"] });
       queryClient.invalidateQueries({ queryKey: ["student-schools"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] });
       setDeleteStudent(null);
+      setDeleteReason("");
     },
   });
 
@@ -2015,6 +2026,10 @@ const Students = () => {
               </span>
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <div className="space-y-1.5">
+            <Label className="text-xs text-muted-foreground">علت حذف (برای گزارش ریزش)</Label>
+            <Input value={deleteReason} maxLength={300} onChange={(e) => setDeleteReason(e.target.value)} placeholder="مثلاً هزینه، رضایت نداشت، تغییر رشته" />
+          </div>
           <AlertDialogFooter>
             <AlertDialogCancel>انصراف</AlertDialogCancel>
             <AlertDialogAction

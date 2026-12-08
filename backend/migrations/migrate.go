@@ -118,6 +118,7 @@ func autoMigrate(db *gorm.DB) {
 	log.Println("migrations: AutoMigrate finished successfully")
 	relaxPaymentStudentIDNotNull(db)
 	backfillStudentRegistrationChannel(db)
+	backfillStudentEndDate(db)
 	seedCrm(db)
 }
 
@@ -131,6 +132,21 @@ func backfillStudentRegistrationChannel(db *gorm.DB) {
 	}
 	if res.RowsAffected > 0 {
 		log.Printf("migrations: set registration_channel=PRIVATE on %d student(s)", res.RowsAffected)
+	}
+}
+
+// backfillStudentEndDate gives students deactivated before EndDate existed the date billing
+// already uses for them (their last edit), so a later edit cannot move it and the registration
+// dashboard counts them as removals in the right month. Billing results do not change.
+func backfillStudentEndDate(db *gorm.DB) {
+	res := db.Exec(`UPDATE students SET end_date = updated_at WHERE status <> ? AND end_date IS NULL AND deleted_at IS NULL`,
+		models.StudentStatusActive)
+	if res.Error != nil {
+		log.Printf("migrations: backfill end_date: %v", res.Error)
+		return
+	}
+	if res.RowsAffected > 0 {
+		log.Printf("migrations: set end_date from updated_at on %d inactive student(s)", res.RowsAffected)
 	}
 }
 

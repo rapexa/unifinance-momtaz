@@ -32,3 +32,12 @@ func TestRequiredMissingAndJalaliDates(t *testing.T) {
 		t.Fatalf("esfand 1405 = %v .. %v", from, to)
 	}
 }
+
+func TestParseJalaliDayRejectsGregorian(t *testing.T) {
+	if _, ok := parseJalaliDay("2026-11-23"); ok {
+		t.Fatal("a Gregorian date must not be read as Jalali")
+	}
+	if _, ok := parseJalaliDay("۱۴۰۵/۰۹/۰۲"); !ok {
+		t.Fatal("Jalali date with Persian digits should parse")
+	}
+}

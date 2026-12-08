@@ -161,7 +161,7 @@ function ContactSheet({ id, meta, onClose }: { id: number | null; meta: CrmMeta;
     },
     onError,
   });
-  const remove = useMutation({ mutationFn: () => crmApi.remove(id!), onSuccess: () => { refresh(); onClose(); toast({ title: "پرونده حذف شد" }); }, onError });
+  const remove = useMutation({ mutationFn: () => crmApi.remove(id!), onSuccess: () => { refresh(); onClose(); toast({ title: "از قیف فروش حذف شد", description: "اطلاعات مالی دست نخورد." }); }, onError });
   const stage = meta.stages.find((s) => s.id === f?.stage_id);
   const set = <K extends keyof CrmContact>(k: K, v: CrmContact[K]) => setF((x) => (x ? { ...x, [k]: v } : x));
 
@@ -205,6 +205,11 @@ function ContactSheet({ id, meta, onClose }: { id: number | null; meta: CrmMeta;
                   </span>
                 )}
               </div>
+              {stage?.kind === "WON" && q.data && !q.data.contact.student && (
+                <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200">
+                  خرید کرده؛ با «ثبت به‌عنوان دانش‌آموز» به بخش مالی و پرونده دانش‌آموزان اضافه می‌شود. تا آن را نزنید خودکار اضافه نمی‌شود.
+                </p>
+              )}
               <p className="text-xs text-muted-foreground">
                 از «{f.form}» · {f.source_label}{f.campaign && ` · ${f.campaign}`} · {formatIsoDateTimeShamsi(f.created_at)}
                 {f.requests > 1 && ` · ${fa(f.requests)} بار درخواست داده`}
@@ -283,8 +288,8 @@ function ContactSheet({ id, meta, onClose }: { id: number | null; meta: CrmMeta;
             </section>
 
             {meta.manager && (
-              <Button variant="ghost" className="w-full text-destructive" onClick={() => window.confirm("این پرونده و تمام سابقه‌اش برای همیشه حذف شود؟") && remove.mutate()}>
-                <Trash2 className="ml-1 h-4 w-4" />حذف پرونده
+              <Button variant="ghost" className="w-full text-destructive" onClick={() => window.confirm("این مورد و سابقه تماس‌هایش از قیف فروش برای همیشه حذف شود؟\nدانش‌آموز، پرونده و اطلاعات مالی‌اش دست نمی‌خورد.") && remove.mutate()}>
+                <Trash2 className="ml-1 h-4 w-4" />حذف از قیف فروش
               </Button>
             )}
           </div>
@@ -581,7 +586,8 @@ const Crm = () => {
     mutationFn: ({ id, stage }: { id: number; stage: CrmStage }) => crmApi.update(id, { stage_id: stage.id }),
     onSuccess: (_, { id, stage }) => {
       qc.invalidateQueries({ queryKey: ["crm-contacts"] });
-      if (stage.kind === "LOST") setOpen(id); // ask for the reason right away
+      // LOST: ask for the reason right away; WON: offer to register them in finance.
+      if (stage.kind === "LOST" || stage.kind === "WON") setOpen(id);
     },
     onError,
   });

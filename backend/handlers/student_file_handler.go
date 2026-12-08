@@ -20,46 +20,54 @@ import (
 // Student files (Momtaz, 1405-09-16): every student's non-financial file — birthday, grade, field,
 // province, city, school, plan, advisor, address and the parents — that secretaries fill in under
 // the STUDENT_FILES permission, filtered on any field and messaged in groups (STUDENT_SMS).
-// Nothing here shows or changes money.
+// The only money here is the registration price (Momtaz, 1405-09-18: «گاهی طبق طرح‌ها عمل نمی‌کنیم»),
+// which goes through the same enrollment sync as the students page; payments and balances stay there.
 
 type StudentFileHandler struct {
-	db  *gorm.DB
-	sms *services.MelipayamakService
+	db       *gorm.DB
+	sms      *services.MelipayamakService
+	students *services.StudentService
+	payments *services.PaymentService
 }
 
-func NewStudentFileHandler(db *gorm.DB, sms *services.MelipayamakService) *StudentFileHandler {
-	return &StudentFileHandler{db: db, sms: sms}
+func NewStudentFileHandler(db *gorm.DB, sms *services.MelipayamakService, students *services.StudentService, payments *services.PaymentService) *StudentFileHandler {
+	return &StudentFileHandler{db: db, sms: sms, students: students, payments: payments}
 }
 
 // StudentFileDoc is one student's file.
 type StudentFileDoc struct {
-	ID          uint     `json:"id"`
-	FirstName   string   `json:"first_name"`
-	LastName    string   `json:"last_name"`
-	Phone       string   `json:"phone"`
-	Status      string   `json:"status"`
-	BirthMonth  int      `json:"birth_month"`
-	BirthDay    int      `json:"birth_day"`
-	Grade       string   `json:"grade"`
-	Field       string   `json:"field"`
-	Province    string   `json:"province"`
-	City        string   `json:"city"`
-	SchoolName  string   `json:"school_name"`
-	SchoolType  string   `json:"school_type"`
-	PlanID      *uint    `json:"plan_id"`
-	PlanName    string   `json:"plan_name"`
-	JoinDate    string   `json:"join_date"` // YYYY-MM-DD (Gregorian, like the rest of the API)
-	AdvisorID   *uint    `json:"advisor_id"`
-	AdvisorName string   `json:"advisor_name"`
-	HomeAddress string   `json:"home_address"`
-	PostalCode  string   `json:"postal_code"`
-	FatherName  string   `json:"father_name"`
-	MotherName  string   `json:"mother_name"`
-	FatherJob   string   `json:"father_job"`
-	MotherJob   string   `json:"mother_job"`
-	FatherPhone string   `json:"father_phone"`
-	MotherPhone string   `json:"mother_phone"`
-	Missing     []string `json:"missing"` // required fields still empty
+	ID          uint   `json:"id"`
+	FirstName   string `json:"first_name"`
+	LastName    string `json:"last_name"`
+	Phone       string `json:"phone"`
+	Status      string `json:"status"`
+	BirthMonth  int    `json:"birth_month"`
+	BirthDay    int    `json:"birth_day"`
+	Grade       string `json:"grade"`
+	Field       string `json:"field"`
+	Province    string `json:"province"`
+	City        string `json:"city"`
+	SchoolName  string `json:"school_name"`
+	SchoolType  string `json:"school_type"`
+	PlanID      *uint  `json:"plan_id"`
+	PlanName    string `json:"plan_name"`
+	JoinDate    string `json:"join_date"` // YYYY-MM-DD (Gregorian, like the rest of the API)
+	AdvisorID   *uint  `json:"advisor_id"`
+	AdvisorName string `json:"advisor_name"`
+	HomeAddress string `json:"home_address"`
+	PostalCode  string `json:"postal_code"`
+	FatherName  string `json:"father_name"`
+	MotherName  string `json:"mother_name"`
+	FatherJob   string `json:"father_job"`
+	MotherJob   string `json:"mother_job"`
+	FatherPhone string `json:"father_phone"`
+	MotherPhone string `json:"mother_phone"`
+	// EnrollmentToman is the registration price agreed with this student.
+	EnrollmentToman int64    `json:"enrollment_toman"`
+	Referrer        string   `json:"referrer"`
+	RemovalReason   string   `json:"removal_reason"`
+	EndDate         string   `json:"end_date"` // YYYY-MM-DD when the student left
+	Missing         []string `json:"missing"`  // required fields still empty
 }
 
 func fullName(u *models.User) string {
@@ -102,7 +110,11 @@ func toFileDoc(st *models.Student) StudentFileDoc {
 		SchoolName: st.SchoolName, SchoolType: st.SchoolType, PlanID: st.CurrentPlanID, AdvisorID: st.AdvisorID,
 		HomeAddress: st.HomeAddress, PostalCode: st.PostalCode, FatherName: st.FatherName, MotherName: st.MotherName,
 		FatherJob: st.FatherJob, MotherJob: st.MotherJob, FatherPhone: st.FatherPhone, MotherPhone: st.MotherPhone,
+		EnrollmentToman: services.EffectiveEnrollmentCents(st) / 10, Referrer: st.Referrer, RemovalReason: st.RemovalReason,
 		Missing: requiredMissing(st),
+	}
+	if st.EndDate != nil {
+		d.EndDate = st.EndDate.Format("2006-01-02")
 	}
 	if st.CurrentPlan != nil {
 		d.PlanName = st.CurrentPlan.Name
@@ -169,7 +181,7 @@ func parseJalaliDay(raw string) (time.Time, bool) {
 	y, e1 := strconv.Atoi(parts[0])
 	m, e2 := strconv.Atoi(parts[1])
 	d, e3 := strconv.Atoi(parts[2])
-	if e1 != nil || e2 != nil || e3 != nil || y < 1300 || m < 1 || m > 12 || d < 1 || d > 31 {
+	if e1 != nil || e2 != nil || e3 != nil || y < 1300 || y > 1700 || m < 1 || m > 12 || d < 1 || d > 31 {
 		return time.Time{}, false
 	}
 	return jalali.DateOf(y, m, d, time.Local), true
@@ -203,7 +215,7 @@ func (h *StudentFileHandler) List(c *gin.Context) {
 		return
 	}
 	var list []models.Student
-	if err := h.fileFilter(c).Preload("Advisor").Preload("CurrentPlan").Order("last_name, first_name, id").
+	if err := h.fileFilter(c).Preload("Advisor").Preload("CurrentPlan").Preload("Enrollments", "status = ?", models.EnrollmentStatusActive).Order("last_name, first_name, id").
 		Limit(limit).Offset((page - 1) * limit).Find(&list).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "خطا در دریافت پرونده‌ها"})
 		return
@@ -262,7 +274,7 @@ func (h *StudentFileHandler) load(c *gin.Context) (*models.Student, bool) {
 		return nil, false
 	}
 	var st models.Student
-	if err := h.db.WithContext(c.Request.Context()).Preload("Advisor").Preload("CurrentPlan").First(&st, id).Error; err != nil {
+	if err := h.db.WithContext(c.Request.Context()).Preload("Advisor").Preload("CurrentPlan").Preload("Enrollments", "status = ?", models.EnrollmentStatusActive).First(&st, id).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "دانش‌آموز یافت نشد"})
 		return nil, false
 	}
@@ -293,6 +305,10 @@ type fileInput struct {
 	MotherJob   string `json:"mother_job"`
 	FatherPhone string `json:"father_phone"`
 	MotherPhone string `json:"mother_phone"`
+	// EnrollmentToman nil leaves the price as it is; 0 clears it.
+	EnrollmentToman *int64 `json:"enrollment_toman"`
+	Referrer        string `json:"referrer"`
+	RemovalReason   string `json:"removal_reason"`
 }
 
 func cut(s string, n int) string {
@@ -314,6 +330,13 @@ func (h *StudentFileHandler) apply(c *gin.Context, st *models.Student, in fileIn
 	st.PostalCode = cut(latinDigits(in.PostalCode), 10)
 	st.FatherName, st.MotherName = cut(in.FatherName, 100), cut(in.MotherName, 100)
 	st.FatherJob, st.MotherJob = cut(in.FatherJob, 120), cut(in.MotherJob, 120)
+	st.Referrer, st.RemovalReason = cut(in.Referrer, 120), cut(in.RemovalReason, 300)
+	if in.EnrollmentToman != nil {
+		if *in.EnrollmentToman < 0 || *in.EnrollmentToman > 10_000_000_000 {
+			return "مبلغ ثبت‌نام درست نیست."
+		}
+		st.EnrollmentAmountCents = *in.EnrollmentToman * 10
+	}
 	phones := []*string{&st.Phone, &st.FatherPhone, &st.MotherPhone}
 	for i, raw := range []string{in.Phone, in.FatherPhone, in.MotherPhone} {
 		raw = strings.TrimSpace(latinDigits(raw))
@@ -391,13 +414,34 @@ func (h *StudentFileHandler) Create(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "ثبت پرونده انجام نشد"})
 		return
 	}
+	h.syncEnrollment(c, st.ID, st.EnrollmentAmountCents)
 	saved, _ := h.reload(c, st.ID)
 	c.JSON(http.StatusCreated, toFileDoc(saved))
 }
 
+func samePlan(a, b *uint) bool {
+	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
+}
+
+// syncEnrollment keeps the active enrollment row and paid shares in step with the file's plan and
+// price, the same way the students page does after a save.
+func (h *StudentFileHandler) syncEnrollment(c *gin.Context, id uint, cents int64) {
+	if h.students == nil {
+		return
+	}
+	ctx := c.Request.Context()
+	if err := h.students.SyncEnrollmentForStudent(ctx, id, cents); err != nil {
+		log.Printf("student-files: enrollment sync for student %d: %v", id, err)
+		return
+	}
+	if h.payments != nil {
+		_ = h.payments.RecalculatePaidSharesForStudent(ctx, id)
+	}
+}
+
 func (h *StudentFileHandler) reload(c *gin.Context, id uint) (*models.Student, error) {
 	var st models.Student
-	err := h.db.WithContext(c.Request.Context()).Preload("Advisor").Preload("CurrentPlan").First(&st, id).Error
+	err := h.db.WithContext(c.Request.Context()).Preload("Advisor").Preload("CurrentPlan").Preload("Enrollments", "status = ?", models.EnrollmentStatusActive).First(&st, id).Error
 	return &st, err
 }
 
@@ -412,16 +456,20 @@ func (h *StudentFileHandler) Update(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "اطلاعات ارسالی نامعتبر است"})
 		return
 	}
+	oldPlan, oldPrice := st.CurrentPlanID, st.EnrollmentAmountCents
 	if msg := h.apply(c, st, in); msg != "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": msg})
 		return
 	}
-	cols := []string{"first_name", "last_name", "phone", "birth_month", "birth_day", "grade", "field", "province", "city",
+	cols := []string{"enrollment_amount_cents", "referrer", "removal_reason", "first_name", "last_name", "phone", "birth_month", "birth_day", "grade", "field", "province", "city",
 		"school_name", "school_type", "current_plan_id", "join_date", "advisor_id", "home_address", "postal_code",
 		"father_name", "mother_name", "father_job", "mother_job", "father_phone", "mother_phone"}
 	if err := h.db.WithContext(c.Request.Context()).Model(st).Select(cols).Updates(st).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "ذخیره پرونده انجام نشد"})
 		return
+	}
+	if !samePlan(oldPlan, st.CurrentPlanID) || oldPrice != st.EnrollmentAmountCents {
+		h.syncEnrollment(c, st.ID, st.EnrollmentAmountCents)
 	}
 	saved, _ := h.reload(c, st.ID)
 	c.JSON(http.StatusOK, toFileDoc(saved))

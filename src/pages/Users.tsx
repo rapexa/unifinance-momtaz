@@ -87,7 +87,7 @@ const PERMISSION_LABELS: Record<string, string> = {
   REPORTS: "گزارش‌ها",
   SETTINGS: "مدیریت سال مالی",
   CRM: "قیف فروش (CRM)",
-  STUDENT_FILES: "پرونده دانش‌آموزان (بدون اطلاعات مالی)",
+  STUDENT_FILES: "پرونده دانش‌آموزان (بدون پرداخت‌ها و مانده حساب)",
   STUDENT_SMS: "پیامک گروهی به دانش‌آموزان",
 };
 

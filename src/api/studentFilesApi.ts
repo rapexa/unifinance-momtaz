@@ -28,10 +28,18 @@ export interface StudentFile {
   mother_job: string;
   father_phone: string;
   mother_phone: string;
+  /** Registration price agreed with this student (toman); 0 when not set. */
+  enrollment_toman: number;
+  referrer: string;
+  removal_reason: string;
+  end_date: string;
   missing: string[];
 }
 
-export type StudentFileInput = Omit<StudentFile, "id" | "status" | "plan_name" | "advisor_name" | "missing">;
+export type StudentFileInput = Omit<StudentFile, "id" | "status" | "plan_name" | "advisor_name" | "missing" | "enrollment_toman" | "end_date"> & {
+  /** Omit or null to keep the price as it is. */
+  enrollment_toman?: number | null;
+};
 
 export interface StudentFileMeta {
   advisors: { id: number; name: string }[];
@@ -70,6 +78,16 @@ export interface RegistrationRow {
   end_date: string;
   days: number;
   enrollment_toman: number;
+  referrer: string;
+  removal_reason: string;
+}
+
+export interface AdvisorRegistrations {
+  advisor_id: number | null;
+  name: string;
+  joins: number;
+  removals: number;
+  active: number;
 }
 
 async function call<T>(path: string, init: RequestInit = {}, fallback = "خطا در ارتباط با سرور"): Promise<T> {
@@ -97,7 +115,10 @@ export const studentFilesApi = {
   message: (f: FileFilters, body: { to: string[]; text: string; preview: boolean }) =>
     call<{ students?: number; numbers?: number; queued?: number }>(`/student-messages?${qs(f)}`, { method: "POST", body: JSON.stringify(body) }, "ارسال پیام ناموفق بود"),
   registrations: (year?: number) =>
-    call<{ year: number; months: RegistrationMonth[]; joins: number; removals: number; enrolled_toman: number; active: number }>(`/dashboard/registrations${year ? `?year=${year}` : ""}`),
-  registrationDetail: (year: number, month: number, kind: "joins" | "removals") =>
-    call<{ data: RegistrationRow[]; label: string }>(`/dashboard/registrations/detail?year=${year}&month=${month}&kind=${kind}`),
+    call<{ year: number; months: RegistrationMonth[]; joins: number; removals: number; enrolled_toman: number; active: number; by_advisor: AdvisorRegistrations[]; reasons: { reason: string; n: number }[] }>(`/dashboard/registrations${year ? `?year=${year}` : ""}`),
+  /** month 0 = the whole year; advisorId 0 = students without an advisor. */
+  registrationDetail: (year: number, month: number, kind: "joins" | "removals", advisorId?: number | null) =>
+    call<{ data: RegistrationRow[]; label: string }>(
+      `/dashboard/registrations/detail?year=${year}&month=${month}&kind=${kind}${advisorId !== undefined ? `&advisor_id=${advisorId ?? 0}` : ""}`,
+    ),
 };
