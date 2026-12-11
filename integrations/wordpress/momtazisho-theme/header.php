@@ -8,7 +8,6 @@
 <body <?php body_class(); ?>>
 <?php wp_body_open(); ?>
 <a class="skip-link screen-reader-text" href="#main">رفتن به محتوا</a>
-<div class="scroll-progress" aria-hidden="true"></div>
 
 <header class="site-header" data-header>
 	<div class="wrap">
@@ -38,6 +37,7 @@
 			?>
 		</nav>
 		<div class="header-actions">
+			<?php if (mzt_mod('phone')) : ?><a class="header-phone" href="tel:<?php echo esc_attr(preg_replace('/\D/', '', mzt_mod('phone'))); ?>" dir="ltr"><?php echo mzt_icon('phone'); // phpcs:ignore ?><?php echo esc_html(mzt_fa(mzt_mod('phone'))); ?></a><?php endif; ?>
 			<a class="btn btn-light btn-sm hide-mobile" href="<?php echo esc_url(mzt_app('')); ?>"><?php echo mzt_icon('user'); // phpcs:ignore ?>ورود به اپ</a>
 			<a class="btn btn-primary btn-sm" href="<?php echo esc_url(mzt_consult_url()); ?>"><?php echo mzt_icon('phone'); // phpcs:ignore ?><span>دریافت مشاوره</span></a>
 		</div>

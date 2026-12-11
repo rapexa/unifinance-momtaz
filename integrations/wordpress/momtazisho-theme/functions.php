@@ -8,7 +8,7 @@ if (!defined('ABSPATH')) {
 	exit;
 }
 
-define('MZT_VER', '1.7.0');
+define('MZT_VER', '2.0.0');
 
 add_action('after_setup_theme', function () {
 	add_theme_support('title-tag');
@@ -33,7 +33,7 @@ add_action('wp_enqueue_scripts', function () {
 
 add_action('wp_head', function () {
 	echo '<link rel="preload" href="' . esc_url(get_template_directory_uri() . '/assets/fonts/vazirmatn-arabic.woff2') . '" as="font" type="font/woff2" crossorigin>' . "\n";
-	echo '<meta name="theme-color" content="#0a6b63">' . "\n";
+	echo '<meta name="theme-color" content="#0b1f4d">' . "\n";
 	echo "<script>document.documentElement.classList.remove('no-js')</script>\n";
 }, 1);
 
@@ -223,6 +223,7 @@ function mzt_icon($name) {
 		'telegram' => '<path d="m21 4-18 7 6 2 2 6 3-4 5 4 2-15ZM9 13l9-6"/>',
 		'app'     => '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
 		'search'  => '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+		'clock'   => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 		'download' => '<path d="M12 3v12m0 0-5-5m5 5 5-5M4 21h16"/>',
 	);
 	$d = isset($p[$name]) ? $p[$name] : $p['star'];
@@ -382,3 +383,42 @@ add_action('init', function () {
 
 // WP Rocket: our motion scripts must run on load, not on the first click.
 add_filter('rocket_delay_js_exclusions', function ($l) { $l[] = 'momtazisho-theme/assets/'; return $l; });
+
+// ---------------------------------------------------------------- magazine: reading-time filter
+
+/** Reading minutes are kept on each post so the magazine can be narrowed to short, medium or long reads. */
+function mzt_store_reading_time($id) {
+	if (get_post_type($id) === 'post' && !wp_is_post_revision($id)) {
+		update_post_meta($id, '_mzt_rt', mzt_reading_time($id));
+	}
+}
+add_action('save_post_post', 'mzt_store_reading_time');
+
+/** The magazine's length buckets: key => [label, min minutes, max minutes]. */
+function mzt_lengths() {
+	return array('short' => array('کوتاه (تا ۵ دقیقه)', 0, 5), 'mid' => array('متوسط (۶ تا ۱۰ دقیقه)', 6, 10), 'long' => array('بلند (بیش از ۱۰ دقیقه)', 11, 9999));
+}
+
+function mzt_current_length() {
+	$l = isset($_GET['len']) ? sanitize_key(wp_unslash($_GET['len'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+	return isset(mzt_lengths()[$l]) ? $l : '';
+}
+
+add_action('pre_get_posts', function ($q) {
+	if (is_admin() || !$q->is_main_query() || !($q->is_home() || $q->is_category() || $q->is_search() || $q->is_tag())) {
+		return;
+	}
+	$len = mzt_current_length();
+	if (!$len) {
+		return;
+	}
+	// Posts written before this theme version get their minutes once.
+	if (get_option('mzt_rt_ver') !== '1') {
+		foreach (get_posts(array('post_type' => 'post', 'post_status' => 'publish', 'numberposts' => -1, 'fields' => 'ids')) as $id) {
+			mzt_store_reading_time($id);
+		}
+		update_option('mzt_rt_ver', '1', false);
+	}
+	$b = mzt_lengths()[$len];
+	$q->set('meta_query', array(array('key' => '_mzt_rt', 'value' => array($b[1], $b[2]), 'compare' => 'BETWEEN', 'type' => 'NUMERIC'))); // phpcs:ignore
+});

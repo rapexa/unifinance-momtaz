@@ -16,13 +16,11 @@ $specs_all = $plugin ? mzcrm_app_specialists() : array();
 $online = count(array_filter($specs_all, function ($x) { return !empty($x['online']); }));
 $faces = array_slice(array_values(array_filter($specs_all, function ($x) { return !empty($x['photo']); })), 0, 5);
 ?>
-<section class="hero" id="consult" data-parallax>
-	<canvas class="aurora" aria-hidden="true"></canvas>
-	<div class="hero-bg" aria-hidden="true"><i></i><i></i><i></i></div>
+<section class="hero" id="consult">
 	<div class="wrap">
 		<div class="hero-copy">
 			<span class="pill"><span class="live" aria-hidden="true"></span><?php echo $online ? esc_html(mzt_fa($online) . ' متخصص همین الان آنلاین هستن') : esc_html(mzt_mod('hero_kicker')); ?></span>
-			<h1 class="split"><?php echo wp_kses(mzt_mod('hero_title'), array('mark' => array(), 'br' => array())); ?></h1>
+			<h1><?php echo wp_kses(mzt_mod('hero_title'), array('mark' => array(), 'br' => array())); ?></h1>
 			<p class="hero-lead"><?php echo esc_html(mzt_mod('hero_text')); ?></p>
 			<?php
 			if ($plugin) {
@@ -31,10 +29,13 @@ $faces = array_slice(array_values(array_filter($specs_all, function ($x) { retur
 			}
 			?>
 			<div class="hero-links">
-				<a href="#plans"><?php echo mzt_icon('grid'); // phpcs:ignore ?>طرح‌های مشاوره</a>
-				<a href="<?php echo esc_url(mzt_app('specialists?call=1')); ?>"><?php echo mzt_icon('phone'); // phpcs:ignore ?>تماس فوری با متخصص</a>
-				<a href="#tools"><?php echo mzt_icon('tools'); // phpcs:ignore ?>ابزارهای رایگان</a>
+				<a class="btn btn-ghost" href="#plans"><?php echo mzt_icon('grid'); // phpcs:ignore ?>طرح‌های مشاوره</a>
+				<a class="btn btn-ghost" href="<?php echo esc_url(mzt_app('specialists?call=1')); ?>"><?php echo mzt_icon('phone'); // phpcs:ignore ?>تماس فوری با متخصص</a>
 			</div>
+			<?php $kts = mzt_konkur_ts(); if ($kts) : ?>
+				<div class="hero-count" data-until="<?php echo (int) $kts; ?>"><?php echo mzt_icon('clock'); // phpcs:ignore ?><span>تا کنکور</span><b data-cd="d"><?php echo esc_html(mzt_fa((int) floor(($kts - time()) / DAY_IN_SECONDS))); ?></b><span>روز مونده</span></div>
+				<script>(function(){var c=document.querySelector('.hero-count[data-until]');if(!c)return;var n=Math.max(0,Math.floor((c.dataset.until-Date.now()/1000)/86400));c.querySelector('[data-cd=d]').textContent=String(n).replace(/\d/g,function(d){return '۰۱۲۳۴۵۶۷۸۹'[d];});})();</script>
+			<?php endif; ?>
 			<?php if ($faces) : ?>
 				<div class="team-row">
 					<div class="faces"><?php foreach ($faces as $f) : ?><img src="<?php echo esc_url(mzcrm_app_media($f['photo'])); ?>" alt="" width="38" height="38" loading="lazy"><?php endforeach; ?></div>
@@ -43,22 +44,14 @@ $faces = array_slice(array_values(array_filter($specs_all, function ($x) { retur
 			<?php endif; ?>
 		</div>
 		<div class="founder">
-			<div class="stage3d" data-tilt3d>
-			<div class="ring" aria-hidden="true"></div>
-			<div class="gyro" aria-hidden="true"><i></i><i></i><i></i></div>
-			<span class="orb o1" data-depth="1.4" aria-hidden="true"></span><span class="orb o2" data-depth="-1.1" aria-hidden="true"></span><span class="orb o3" data-depth="1.8" aria-hidden="true"></span><span class="orb o4" data-depth="-0.6" aria-hidden="true"></span>
-			<img src="<?php echo esc_url(get_template_directory_uri() . '/assets/img/momtaz.webp'); ?>" alt="<?php echo esc_attr(mzt_mod('founder_name') . ' — ' . mzt_mod('founder_title')); ?>" width="811" height="555" fetchpriority="high">
-			<div class="glass g1" data-depth="0.8"><span class="ico"><?php echo mzt_icon('chat'); // phpcs:ignore ?></span><span><b>مشاور تحصیلی + روانشناس</b><small>همراهی تا روز کنکور</small></span></div>
-			<div class="glass g2" data-depth="-0.9"><span class="ico"><?php echo mzt_icon('route'); // phpcs:ignore ?></span><span><b>برنامه شخصی هر هفته</b><small>داخل اپ ممتازی‌شو</small></span></div>
-			<div class="glass g3" data-depth="0.6"><span class="ico"><?php echo mzt_icon('parent'); // phpcs:ignore ?></span><span><b>جلسه ویژه خانواده</b><small>بدون فشار و تنش</small></span></div>
+			<div class="arch">
+				<img src="<?php echo esc_url(get_template_directory_uri() . '/assets/img/momtaz.webp'); ?>" alt="<?php echo esc_attr(mzt_mod('founder_name') . ' — ' . mzt_mod('founder_title')); ?>" width="811" height="555" fetchpriority="high">
 			</div>
+			<div class="glass g1"><span class="ico"><?php echo mzt_icon('chat'); // phpcs:ignore ?></span><span><b>مشاور تحصیلی + روانشناس</b><small>همراهی تا روز کنکور</small></span></div>
+			<div class="glass g3"><span class="ico amber"><?php echo mzt_icon('parent'); // phpcs:ignore ?></span><span><b>جلسه ویژه خانواده</b><small>بدون فشار و تنش</small></span></div>
 			<div class="founder-name"><b><?php echo esc_html(mzt_mod('founder_name')); ?></b> · <?php echo esc_html(mzt_mod('founder_title')); ?></div>
 		</div>
 	</div>
-	<div class="marquee" aria-hidden="true"><div class="marquee-track">
-		<?php $topics = array('روش مطالعه', 'برنامه‌ریزی شخصی', 'تمرکز و حواس‌پرتی', 'مدیریت اضطراب آزمون', 'کنترل گوشی', 'تحلیل کارنامه', 'انتخاب رشته', 'مشاوره خانواده', 'جبران عقب‌ماندگی', 'تکنیک‌های تست‌زنی');
-		foreach (array_merge($topics, $topics) as $t) { echo '<span>' . esc_html($t) . '</span>'; } ?>
-	</div></div>
 </section>
 
 <?php $pk0 = $plugin ? mzcrm_app_packages() : array(); ?>
