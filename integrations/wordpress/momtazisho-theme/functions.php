@@ -8,7 +8,7 @@ if (!defined('ABSPATH')) {
 	exit;
 }
 
-define('MZT_VER', '2.0.0');
+define('MZT_VER', '2.0.1');
 
 add_action('after_setup_theme', function () {
 	add_theme_support('title-tag');

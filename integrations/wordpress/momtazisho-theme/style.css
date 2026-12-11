@@ -1,7 +1,7 @@
 /*
 Theme Name: ممتازی‌شو
 Description: قالب اختصاصی ممتازی‌شو — موبایل‌محور، متصل به اپ مشاوره و قیف فروش سیستم مالی. با افزونه «ممتازی‌شو CRM» کار می‌کند.
-Version: 2.0.0
+Version: 2.0.1
 Requires PHP: 7.4
 Text Domain: momtazisho
 */
@@ -492,3 +492,4 @@ html, body { overflow-x: clip; }
 /* Menu links to sections of the home page (#plans, #tools…) are not "the current page". */
 .main-nav .current-menu-item > a[href*="#"]:not(:hover) { background: none; color: rgba(255,255,255,.82); }
 .hero .mzcrm-form { width: 100%; }
+.pill { white-space: nowrap; } .pill svg { width: 18px; height: 18px; flex-shrink: 0; }
