@@ -299,6 +299,16 @@ func (h *ReportHandler) GetPayrollByUser(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": rows})
 }
 
+// GetByPlan handles GET /reports/by-plan: students grouped by their current plan, with names.
+func (h *ReportHandler) GetByPlan(c *gin.Context) {
+	rows, err := h.service.GetByPlan(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "خطا در دریافت گزارش طرح‌ها"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": rows})
+}
+
 // GetStudentDebts handles GET /reports/debts/students
 // @Router /reports/debts/students [get]
 func (h *ReportHandler) GetStudentDebts(c *gin.Context) {

@@ -257,3 +257,41 @@ export async function exportPayments(
   }
   return { blob, filename };
 }
+
+export interface LinkSmsResult {
+  results: { phone: string; ok: boolean; error?: string }[];
+  sent: number;
+  pattern: boolean;
+  error?: string;
+}
+
+/** Texts the online payment link to the student and/or parents. */
+export async function sendPaymentLinkSms(paymentId: number, to: string[]): Promise<LinkSmsResult> {
+  const res = await authFetch(`${API_BASE}/payments/${paymentId}/sms`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+    body: JSON.stringify({ to }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok && !data?.results) apiFail(data, "ارسال پیامک انجام نشد", res);
+  return data as LinkSmsResult;
+}
+
+export interface LinkSmsSettings { body_id: number; can_text: boolean; pattern_text: string }
+
+export async function getLinkSmsSettings(): Promise<LinkSmsSettings> {
+  const res = await authFetch(`${API_BASE}/payments/sms-settings`, { headers: { "Content-Type": "application/json", ...getAuthHeaders() } });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) apiFail(data, "خطا در دریافت تنظیمات پیامک", res);
+  return data as LinkSmsSettings;
+}
+
+export async function saveLinkSmsSettings(bodyId: number): Promise<void> {
+  const res = await authFetch(`${API_BASE}/payments/sms-settings`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+    body: JSON.stringify({ body_id: bodyId }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) apiFail(data, "ذخیره نشد", res);
+}

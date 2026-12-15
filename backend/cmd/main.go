@@ -87,7 +87,7 @@ func main() {
 	userHandler := handlers.NewUserHandler(userService, permService)
 	roleHandler := handlers.NewRoleHandler(roleService, paymentService)
 	planHandler := handlers.NewPlanHandler(planService)
-	paymentHandler := handlers.NewPaymentHandler(paymentService)
+	paymentHandler := handlers.NewPaymentHandler(paymentService).WithSMS(melipayamakService, db)
 	overviewService := services.NewOverviewService(db, financeService, reminderService, payrollService)
 	dashboardHandler := handlers.NewDashboardHandler(dashboardService, paymentService, overviewService)
 	payrollHandler := handlers.NewPayrollHandler(payrollService)
@@ -293,6 +293,9 @@ func main() {
 		payments.PUT("/:id", paymentHandler.Update)
 		payments.DELETE("/:id", paymentHandler.Delete)
 		payments.POST("/:id/link", paymentHandler.GenerateLink)
+		payments.POST("/:id/sms", paymentHandler.SendLinkSMS)
+		payments.GET("/sms-settings", paymentHandler.LinkSMSSettings)
+		payments.PUT("/sms-settings", paymentHandler.SaveLinkSMSSettings)
 	}
 
 	// Bank accounts (حساب‌های بانکی) — shown on payments and student payment pages
@@ -406,6 +409,7 @@ func main() {
 		reports.GET("/payroll/by-user", reportHandler.GetPayrollByUser)
 		reports.GET("/debts", reportHandler.GetDebtsByAdvisor)
 		reports.GET("/debts/students", reportHandler.GetStudentDebts)
+		reports.GET("/by-plan", reportHandler.GetByPlan)
 	}
 
 	// Settings

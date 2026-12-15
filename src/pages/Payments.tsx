@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { MainLayout } from "@/components/layout/MainLayout";
+import { LinkSms } from "@/components/payments/LinkSms";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -1393,22 +1394,15 @@ const Payments = () => {
                 </div>
                 <Button variant="outline" size="sm" onClick={handleCopyLink} className="gap-2 w-full">
                   <Copy className="h-4 w-4" />
-                  کپی لینک و ارسال به دانش‌آموز
+                  کپی لینک
                 </Button>
+                {linkPaymentId !== null && <LinkSms paymentId={linkPaymentId} />}
               </>
             ) : linkPaymentId !== null && !linkResult ? (
               <p className="text-sm text-muted-foreground">در حال ایجاد لینک...</p>
             ) : (
               <p className="text-sm text-destructive">خطا در ایجاد لینک.</p>
             )}
-            <div className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40 p-3">
-              <p className="text-xs font-semibold text-amber-800 dark:text-amber-400 mb-1">یادداشت — اتصال به درگاه پرداخت</p>
-              <p className="text-xs text-amber-700 dark:text-amber-500 leading-relaxed">
-                برای فعال‌سازی پرداخت آنلاین، سیستم باید به <span className="font-semibold">درگاه زرین‌پال</span> متصل شود.
-                لطفاً کد پذیرنده (Merchant ID) زرین‌پال خود را به تیم فنی بدهید تا API پرداخت در بک‌اند تنظیم شود.
-                پس از اتصال، دانش‌آموزان می‌توانند مستقیماً از طریق این لینک پرداخت آنلاین انجام دهند.
-              </p>
-            </div>
           </div>
         </DialogContent>
       </Dialog>

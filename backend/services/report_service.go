@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/soheilsshh/unifinance-momtaz/models"
@@ -439,6 +440,79 @@ func (s *ReportService) GetStudentDebtsDetail(ctx context.Context) ([]StudentDeb
 			BalanceCents: r.LedgerCents,
 			AdvisorName:  r.AdvisorName,
 		})
+	}
+	return out, nil
+}
+
+// PlanStudent is one student on a plan, for the by-plan report.
+type PlanStudent struct {
+	StudentID       uint   `json:"student_id"`
+	Name            string `json:"name"`
+	Phone           string `json:"phone"`
+	Status          string `json:"status"`
+	AdvisorName     string `json:"advisor_name"`
+	EnrollmentCents int64  `json:"enrollment_cents"`
+	PaidCents       int64  `json:"paid_cents"`
+}
+
+// PlanGroup is one plan with the students currently on it.
+type PlanGroup struct {
+	PlanID    uint          `json:"plan_id"`
+	PlanName  string        `json:"plan_name"`
+	Active    int           `json:"active"`
+	Total     int           `json:"total"`
+	PaidCents int64         `json:"paid_cents"`
+	Students  []PlanStudent `json:"students"`
+}
+
+// GetByPlan groups students by their current plan (طرح/پکیج), with what each has paid.
+func (s *ReportService) GetByPlan(ctx context.Context) ([]PlanGroup, error) {
+	type row struct {
+		PlanID          uint
+		PlanName        string
+		StudentID       uint
+		FirstName       string
+		LastName        string
+		Phone           string
+		Status          string
+		AdvisorFirst    string
+		AdvisorLast     string
+		EnrollmentCents int64
+		PaidCents       int64
+	}
+	var rows []row
+	err := s.db.WithContext(ctx).Table("students st").
+		Select(`COALESCE(p.id, 0) AS plan_id, COALESCE(p.name, '') AS plan_name, st.id AS student_id, st.first_name, st.last_name, st.phone, st.status,
+			COALESCE(u.first_name, '') AS advisor_first, COALESCE(u.last_name, '') AS advisor_last, st.enrollment_amount_cents AS enrollment_cents,
+			(SELECT COALESCE(SUM(pm.amount_cents), 0) FROM payments pm WHERE pm.student_id = st.id AND pm.status = ? AND pm.deleted_at IS NULL) AS paid_cents`, "PAID").
+		Joins("LEFT JOIN plans p ON p.id = st.current_plan_id").
+		Joins("LEFT JOIN users u ON u.id = st.advisor_id").
+		Where("st.deleted_at IS NULL AND st.status <> ?", "DELETED").
+		Order("p.name, st.first_name, st.last_name").Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	idx := map[uint]int{}
+	out := []PlanGroup{}
+	for _, r := range rows {
+		i, ok := idx[r.PlanID]
+		if !ok {
+			name := r.PlanName
+			if r.PlanID == 0 {
+				name = "بدون طرح"
+			}
+			i = len(out)
+			idx[r.PlanID] = i
+			out = append(out, PlanGroup{PlanID: r.PlanID, PlanName: name})
+		}
+		g := &out[i]
+		g.Total++
+		if r.Status == "ACTIVE" {
+			g.Active++
+		}
+		g.PaidCents += r.PaidCents
+		g.Students = append(g.Students, PlanStudent{StudentID: r.StudentID, Name: strings.TrimSpace(r.FirstName + " " + r.LastName), Phone: r.Phone,
+			Status: r.Status, AdvisorName: strings.TrimSpace(r.AdvisorFirst + " " + r.AdvisorLast), EnrollmentCents: r.EnrollmentCents, PaidCents: r.PaidCents})
 	}
 	return out, nil
 }

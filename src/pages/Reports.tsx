@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MainLayout } from "@/components/layout/MainLayout";
+import { ByPlanReport } from "@/components/reports/ByPlan";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -395,6 +396,9 @@ const Reports = () => {
           <TabsTrigger value="debts" className="data-[state=active]:bg-background">
             بدهی‌ها
           </TabsTrigger>
+          <TabsTrigger value="plans" className="data-[state=active]:bg-background">
+            بر اساس پکیج
+          </TabsTrigger>
         </TabsList>
         </div>
 
@@ -761,6 +765,10 @@ const Reports = () => {
               </div>
             )}
           </div>
+        </TabsContent>
+
+        <TabsContent value="plans">
+          <ByPlanReport />
         </TabsContent>
       </Tabs>
     </MainLayout>

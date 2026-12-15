@@ -264,3 +264,33 @@ export async function getPnLSeries(filter: ReportFilter): Promise<PnLPoint[]> {
   if (!res.ok) apiFail(data, "خطا در دریافت روند سود و زیان", res);
   return (data?.data ?? []) as PnLPoint[];
 }
+
+export interface PlanStudent {
+  student_id: number;
+  name: string;
+  phone: string;
+  status: string;
+  advisor_name: string;
+  enrollment_cents: number;
+  paid_cents: number;
+}
+
+export interface PlanGroup {
+  plan_id: number;
+  plan_name: string;
+  active: number;
+  total: number;
+  paid_cents: number;
+  students: PlanStudent[];
+}
+
+/** Students grouped by their current plan (package), with names. */
+export async function getReportByPlan(): Promise<PlanGroup[]> {
+  const url = new URL(`${API_BASE}/reports/by-plan`);
+  const res = await authFetch(url.toString(), {
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) apiFail(data, "خطا در دریافت گزارش طرح‌ها", res);
+  return (data?.data ?? []) as PlanGroup[];
+}

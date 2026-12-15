@@ -11,10 +11,13 @@ import (
 	"github.com/soheilsshh/unifinance-momtaz/middleware"
 	"github.com/soheilsshh/unifinance-momtaz/models"
 	"github.com/soheilsshh/unifinance-momtaz/services"
+	"gorm.io/gorm"
 )
 
 type PaymentHandler struct {
 	service *services.PaymentService
+	sms     *services.MelipayamakService
+	db      *gorm.DB
 }
 
 func NewPaymentHandler(service *services.PaymentService) *PaymentHandler {

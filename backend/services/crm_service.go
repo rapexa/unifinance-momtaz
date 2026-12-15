@@ -588,16 +588,9 @@ func (s *CrmService) Submit(ctx context.Context, in Intake) (*models.CrmContact,
 					c.ReachedPos = won.Position
 				}
 			}
-		} else if !created {
-			// Someone who had given up and asks again is hot: back to the first column.
-			if st, err := s.stage(tx, c.StageID); err == nil && st.Kind == models.CrmStageLost {
-				if first, err := s.firstStage(tx, models.CrmStageOpen); err == nil {
-					c.StageID, c.StageChangedAt, c.LostReasonID = first.ID, now, nil
-					c.NextFollowUpAt = &now
-					text += "\n(از «" + st.Name + "» به «" + first.Name + "» برگشت)"
-				}
-			}
 		}
+		// A number that is already in the funnel stays where it is: a repeat request is only noted in
+		// its file (and counted), it does not move the card, jump the list or alert the managers again.
 		if err := tx.Save(&c).Error; err != nil {
 			return err
 		}
@@ -606,7 +599,7 @@ func (s *CrmService) Submit(ctx context.Context, in Intake) (*models.CrmContact,
 	if err != nil {
 		return nil, false, err
 	}
-	if !purchase && in.Event != "abandoned" {
+	if created && !purchase && in.Event != "abandoned" {
 		s.alertManagers(ctx, &c, form, created)
 	}
 	if created && !purchase {
@@ -714,7 +707,7 @@ func (s *CrmService) List(ctx context.Context, f CrmFilter) ([]models.CrmContact
 		f.Limit = 200
 	}
 	var out []models.CrmContact
-	order := "last_request_at DESC, id DESC"
+	order := "created_at DESC, id DESC" // a file stays where it first came in; repeat requests do not lift it
 	if f.Due {
 		order = "next_follow_up_at ASC"
 	}
