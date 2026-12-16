@@ -460,6 +460,8 @@ type PlanGroup struct {
 	PlanID    uint          `json:"plan_id"`
 	PlanName  string        `json:"plan_name"`
 	Active    int           `json:"active"`
+	Inactive  int           `json:"inactive"`
+	Deleted   int           `json:"deleted"` // removed students (status DELETED or soft-deleted), shown so drop-outs are counted
 	Total     int           `json:"total"`
 	PaidCents int64         `json:"paid_cents"`
 	Students  []PlanStudent `json:"students"`
@@ -479,15 +481,16 @@ func (s *ReportService) GetByPlan(ctx context.Context) ([]PlanGroup, error) {
 		AdvisorLast     string
 		EnrollmentCents int64
 		PaidCents       int64
+		Removed         bool
 	}
 	var rows []row
 	err := s.db.WithContext(ctx).Table("students st").
 		Select(`COALESCE(p.id, 0) AS plan_id, COALESCE(p.name, '') AS plan_name, st.id AS student_id, st.first_name, st.last_name, st.phone, st.status,
 			COALESCE(u.first_name, '') AS advisor_first, COALESCE(u.last_name, '') AS advisor_last, st.enrollment_amount_cents AS enrollment_cents,
-			(SELECT COALESCE(SUM(pm.amount_cents), 0) FROM payments pm WHERE pm.student_id = st.id AND pm.status = ? AND pm.deleted_at IS NULL) AS paid_cents`, "PAID").
+			(SELECT COALESCE(SUM(pm.amount_cents), 0) FROM payments pm WHERE pm.student_id = st.id AND pm.status = ? AND pm.deleted_at IS NULL) AS paid_cents,
+			(st.deleted_at IS NOT NULL OR st.status = ?) AS removed`, "PAID", "DELETED").
 		Joins("LEFT JOIN plans p ON p.id = st.current_plan_id").
 		Joins("LEFT JOIN users u ON u.id = st.advisor_id").
-		Where("st.deleted_at IS NULL AND st.status <> ?", "DELETED").
 		Order("p.name, st.first_name, st.last_name").Scan(&rows).Error
 	if err != nil {
 		return nil, err
@@ -507,8 +510,14 @@ func (s *ReportService) GetByPlan(ctx context.Context) ([]PlanGroup, error) {
 		}
 		g := &out[i]
 		g.Total++
-		if r.Status == "ACTIVE" {
+		switch {
+		case r.Removed:
+			g.Deleted++
+			r.Status = "DELETED"
+		case r.Status == "ACTIVE":
 			g.Active++
+		default:
+			g.Inactive++
 		}
 		g.PaidCents += r.PaidCents
 		g.Students = append(g.Students, PlanStudent{StudentID: r.StudentID, Name: strings.TrimSpace(r.FirstName + " " + r.LastName), Phone: r.Phone,

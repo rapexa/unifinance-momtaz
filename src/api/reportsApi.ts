@@ -279,6 +279,8 @@ export interface PlanGroup {
   plan_id: number;
   plan_name: string;
   active: number;
+  inactive: number;
+  deleted: number;
   total: number;
   paid_cents: number;
   students: PlanStudent[];
